@@ -45,6 +45,7 @@ window.PLAN_UI_AR = {
   "45 min": "٤٥ دقيقة",
   "15 min": "١٥ دقيقة",
   "Suggested learning sequence, not an official five-week program. Check the Academy for current course availability.": "ترتيب تعلم مقترح وليس برنامجًا رسميًا لمدة خمسة أسابيع. راجع الأكاديمية للتأكد من توفر الدورات.",
+  "Open course": "افتح الكورس",
   "Resource": "المصدر",
   "Open resource": "فتح المصدر",
   "Open resource ↗": "فتح المصدر ↗",

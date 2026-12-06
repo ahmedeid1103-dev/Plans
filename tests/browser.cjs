@@ -18,6 +18,17 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   assert.equal(await p.locator('header').evaluate(e=>getComputedStyle(e).borderBottomWidth),'0px');assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e).fontSize),'13px');assert.equal(Math.round((await p.locator('#language').boundingBox()).height),34);assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e,'::after').top),'-5px');report('seamless header and readable language switch');
   await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();await p.locator('#home-link').click();await p.locator('#home-title').waitFor();await p.click('#new-plan');await p.fill('#plan-title','Unsaved draft');await p.locator('#home-link').click();await p.locator('#home-title').waitFor();report('brand returns home from plan and editor');
   await p.click('#language');await p.locator('[data-plan="ai"]').focus();await p.keyboard.press('Enter');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('[data-task]').count(),12);await p.locator('[data-task]').first().check();assert.equal(await p.locator('#pct').innerText(),'8%');await p.reload();await p.locator('[data-task]').first().waitFor();assert.equal(await p.locator('[data-task]').first().isChecked(),true);report('detail progress and reload persistence');
+  const links=p.locator('.course-link');
+  assert.equal(await links.count(),12);
+  const hrefs=await links.evaluateAll(as=>as.map(a=>a.href));
+  assert.equal(new Set(hrefs).size,12);
+  for(const href of hrefs)assert.match(href,/^https:\/\/academy\.openai\.com\/public\/courses\/[a-z0-9-]+$/);
+  await context.route('https://academy.openai.com/**',r=>r.fulfill({body:'Academy test page'}));
+  const popupPromise=p.waitForEvent('popup');await links.first().click();const popup=await popupPromise;await popup.waitForLoadState();assert.equal(popup.url(),hrefs[0]);await popup.close();
+  assert.equal(await p.locator('#pct').innerText(),'8%');
+  await p.click('#language');assert.match(await links.first().innerText(),/افتح الكورس/);assert.equal(await links.count(),12);await p.click('#language');
+  report('12 direct Academy links, bilingual labels, no progress change on click');
+
   const progress=await p.locator('.progress-panel').boundingBox(),phase=await p.locator('#detail-content article').first().boundingBox(),routine=await p.locator('.secondary-panel').first().boundingBox();assert.ok(progress.y<phase.y&&routine.y>phase.y);report('mobile task-first layout');
   await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.evaluate(()=>document.activeElement.dataset.plan),'ai');report('keyboard focus restored');
   await p.click('#new-plan');await p.fill('#plan-title','AI Learning Roadmap');await p.fill('#plan-category','Personal');await p.fill('#plan-description','Custom test');await p.locator('.phase-title').fill('Phase one');await p.locator('.task-title').fill('Task one');
