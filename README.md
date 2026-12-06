@@ -9,12 +9,11 @@ A lightweight bilingual planning workspace for organizing learning roadmaps, wor
 ## Features
 
 - Switch between English and Arabic with native LTR/RTL layout.
-- Browse starter plans, including an AI learning roadmap.
+- Start with the AI learning roadmap as the only bundled plan. Add other plans as needed.
 - Create, edit, duplicate, and delete plans.
 - Organize plans into phases and actionable tasks.
 - Track progress at plan and task level.
 - Search plans and filter by category.
-- Export and import JSON backups with validation and confirmation.
 - Persist plans, progress, and language preference in browser local storage.
 - Responsive layout for mobile, tablet, and desktop.
 - Keyboard-accessible controls and status feedback.
@@ -41,7 +40,7 @@ No environment variables or build command are required.
 
 ## Data and privacy
 
-Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans, so export JSON backups regularly. Importing a backup replaces the current plan collection after confirmation. Do not commit personal plan backups to the repository. The app has no authentication and is not intended to store sensitive information.
+Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. Storage schema v2 removes only untouched former sample plans; edited samples, AI progress and user-created plans remain. Writes check the previously loaded snapshot to avoid silently overwriting newer tab data. Preview and production origins have separate browser storage. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
 
 ## Bilingual behavior
 
@@ -55,10 +54,22 @@ JavaScript syntax checks:
 node --check app.js
 node --check data.js
 node --check i18n.js
+node --check model.js
+node --check locale.js
+node --check views.js
+node --test tests/model.test.cjs
 ```
 
-The app is dependency-free and can be hosted as a static site. Real cross-device synchronization, authentication, and server-side storage are not included in this version.
+For browser regression tests (development only):
+
+```bash
+npm install --no-save --no-package-lock playwright@1.51.1
+npx playwright install chromium
+node tests/browser.cjs
+```
+
+The browser suite runs against a local static server. The app is dependency-free and can be hosted as a static site. Real cross-device synchronization, authentication, and server-side storage are not included in this version.
 
 ## License
 
-MIT (or choose a license before public distribution).
+No license has been specified.
