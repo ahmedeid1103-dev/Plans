@@ -42,3 +42,34 @@ html[dir="rtl"] .progress-fill{transform-origin:right center}
   .btn,.back,.plan,.link,.reset,.task input,.progress-fill{transition:none!important}
   .btn:active,.back:active,.plan:active,.link:active,.reset:active,.task input:active{transform:none!important}
 }
+
+
+/* Refined cards and consistent 20px outline icons. */
+.ui-icon{width:20px;height:20px;flex:none;display:block}
+.header-actions .language,#new-plan{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.header-actions .language{padding-inline:12px}
+.header-actions .language .ui-icon{width:18px;height:18px}
+#new-plan .ui-icon{width:18px;height:18px}
+.search-field{position:relative;flex:1;max-width:340px;min-width:0}
+.search-field>.ui-icon{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;width:18px;height:18px}
+.search-field>.search{width:100%;max-width:none;padding-inline-start:39px}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plan{min-height:232px;padding:22px;gap:16px;border-radius:12px}
+.card-top{align-items:center}
+.symbol,.plan[data-plan="work"] .symbol,.plan[data-plan="personal"] .symbol,.plan[data-category="Work"] .symbol,.plan[data-category="Personal"] .symbol{width:44px;height:44px;background:#f1f3f2;color:#343c38;border:1px solid #e7eae8;border-radius:10px}
+.symbol svg{width:24px;height:24px;stroke-width:1.7}
+.tag{font-size:12px;font-weight:550;color:var(--muted)}
+.card-copy h3{font-size:19px;font-weight:650;line-height:1.35;margin:0 0 6px}
+.card-copy p{font-size:13px;line-height:1.65}
+.card-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:12px;margin-top:auto}
+.card-meta>span{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.card-meta .ui-icon{width:16px;height:16px}
+.card-footer{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding-top:14px}
+.card-progress-group{flex:1;display:flex;gap:9px;align-items:center;min-width:0}
+.card-progress{flex:1;min-width:0;margin:0;height:5px;background:#e9ecea}
+.card-percent{font-size:12px;font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink);min-width:32px;text-align:end}
+.card-footer .arrow{width:26px;height:26px;color:var(--muted)}
+.card-footer .arrow svg{width:18px;height:18px;transition:transform var(--motion-fast) var(--motion-ease)}
+@media(hover:hover) and (pointer:fine){.plan:hover .arrow svg{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.card-footer .arrow svg{transition:none!important}.plan:hover .arrow svg{transform:none!important}}
+@media(max-width:760px){.cards{grid-template-columns:1fr}.plan{min-height:210px;padding:18px;gap:14px}.search-field{max-width:none;width:100%}.filter-row:has(>select.hidden){grid-template-columns:1fr}.card-copy h3{font-size:18px}}
