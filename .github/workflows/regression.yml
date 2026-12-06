@@ -1,0 +1,27 @@
+name: Plans regression tests
+on:
+  push:
+    branches: [feature/clean-plans-ui]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597361c9af683
+        with:
+          persist-credentials: false
+      - name: JavaScript syntax
+        run: |
+          for f in app.js model.js locale.js views.js i18n.js data.js; do node --check "$f" || exit 1; done
+      - name: Model regression tests
+        run: node --test tests/model.test.cjs
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Browser regression tests
+        run: node tests/browser.cjs
