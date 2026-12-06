@@ -408,3 +408,19 @@ header .language{min-width:76px;justify-content:center}
 /* Approved original Plans mark: use the same SVG in the header and browser tab. */
 .logo{background:transparent}
 .logo img{display:block;width:100%;height:100%}
+
+
+/* Approved header polish: fixed LTR positions and a seamless surface. */
+header{background:var(--bg);border-bottom:0;box-shadow:none}
+header .brand{color:var(--ink);text-decoration:none;min-height:44px;max-width:100%;border-radius:7px;cursor:pointer;transition:opacity var(--motion-fast) ease,transform var(--motion-fast) var(--motion-ease)}
+header .brand:active{transform:scale(.97)}
+header .brand:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header .header-actions .language{font-size:15px;font-weight:600;min-width:84px;min-height:44px;padding:8px 14px;line-height:1.35;background:var(--paper)}
+@media(hover:hover) and (pointer:fine){header .brand:hover{opacity:.75}}
+/* Title and action share a single centered row; plan count is below the title. */
+#home .section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:12px;row-gap:2px}
+#home .section-head h1{grid-column:1;grid-row:1;margin:0;min-width:0}
+#home .section-head #new-plan{grid-column:2;grid-row:1;min-height:44px;align-self:center;white-space:nowrap}
+#home .section-head .count{grid-column:1 / -1;grid-row:2}
+@media(max-width:350px){header .header-actions .language{min-width:76px;padding-inline:10px;font-size:14px}#home .section-head{column-gap:8px}}
+@media(prefers-reduced-motion:reduce){header .brand{transition:none}header .brand:active{transform:none}}

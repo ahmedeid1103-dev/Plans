@@ -1,4 +1,5 @@
 window.PLAN_UI_AR = {
+  "Plans home": "الصفحة الرئيسية لـ Plans",
   "More": "المزيد",
   "Retry saving": "إعادة محاولة الحفظ",
   "Reload saved plans": "إعادة تحميل الخطط المحفوظة",
