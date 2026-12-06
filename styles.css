@@ -510,3 +510,7 @@ main.shell{padding-top:clamp(24px,4vw,48px)!important;padding-bottom:clamp(32px,
  .field,.search,select,textarea{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.plan,.btn,.back{transition:none!important}}
+
+/* Keep overflow menus within the viewport when detail actions wrap on phones. */
+@media(max-width:599px){.action-menu{inset-inline-start:0;inset-inline-end:auto}}
+@media(min-width:761px) and (max-width:899px){.progress-panel .progress-number{font-size:30px}}
