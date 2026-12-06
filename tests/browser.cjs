@@ -24,8 +24,36 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   await p.click('#language');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');await p.fill('#plan-category','شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('plans-app-v1')).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
   await p.locator('#more-actions summary').click();await p.keyboard.press('Escape');assert.equal(await p.locator('#more-actions').getAttribute('open'),null);await p.locator('#more-actions summary').click();await p.click('#duplicate-plan');await p.waitForFunction(()=>document.querySelector('#detail-title')?.textContent.includes('(copy)'));report('more actions and duplicate');
   await p.locator('#more-actions summary').click();await p.click('#delete-plan');await p.locator('#home-title').waitFor();assert.equal(await p.locator('.plan').count(),2);report('delete confirmation');
-  for(const width of [320,375,768,1280]){await p.setViewportSize({width,height:900});for(const dir of ['rtl','ltr']){if(await p.locator('html').getAttribute('dir')!==dir)await p.click('#language');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home overflow '+width+' '+dir);const heading=await p.locator('#home-title').boundingBox(),action=await p.locator('#new-plan').boundingBox();assert.ok(Math.abs(heading.y+heading.height/2-action.y-action.height/2)<=1,'title alignment '+width+' '+dir);await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'detail overflow '+width+' '+dir);await p.click('#back');await p.locator('#home-title').waitFor();}}
-  report('8 responsive home/detail combinations');
+  // Cover the responsive breakpoints, both languages and all primary screens.
+  const noOverflow=async(label)=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label);
+  for(const width of [320,375,390,599,600,760,768,899,900,1024,1099,1100,1280,1440,1920]){
+   await p.setViewportSize({width,height:900});
+   for(const dir of ['rtl','ltr']){
+    if(await p.locator('html').getAttribute('dir')!==dir)await p.click('#language');
+    const label=width+' '+dir;
+    await noOverflow('home overflow '+label);
+    const heading=await p.locator('#home-title').boundingBox(),action=await p.locator('#new-plan').boundingBox();
+    assert.ok(Math.abs(heading.y+heading.height/2-action.y-action.height/2)<=1,'title alignment '+label);
+    const cols=await p.locator('#cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    assert.equal(cols,width<600?1:width<1100?2:3,'card columns '+label);
+    await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();
+    await noOverflow('detail overflow '+label);
+    const progress=await p.locator('.progress-panel').boundingBox(),phase=await p.locator('#detail-content article').first().boundingBox();
+    if(width<900)assert.ok(progress.y<phase.y,'stacked detail '+label);
+    else assert.ok(dir==='rtl'?progress.x<phase.x:progress.x>phase.x,'sidebar direction '+label);
+    await p.locator('#more-actions summary').click();
+    const menu=await p.locator('.action-menu').boundingBox();
+    assert.ok(menu.x>=-1&&menu.x+menu.width<=width+1,'menu bounds '+label);
+    await p.keyboard.press('Escape');
+    await p.click('#edit-plan');await p.locator('#plan-form').waitFor();
+    await noOverflow('editor overflow '+label);
+    const formCols=await p.locator('#plan-form > .form-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    assert.equal(formCols,width<600?1:2,'editor columns '+label);
+    await p.click('#cancel-top');await p.locator('#detail-title').waitFor();
+    await p.click('#back');await p.locator('#home-title').waitFor();
+   }
+  }
+  report('90 responsive home/detail/editor combinations, menus and grid breakpoints');
   await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');report('reduced motion');
   const second=await context.newPage();await second.goto(url+'/#ai');await second.locator('[data-task]').first().waitFor();await p.locator('[data-task]').nth(1).check();await second.locator('#storage-warning').waitFor();await second.locator('[data-task]').nth(2).check();await p.reload();await p.locator('[data-task]').nth(1).waitFor();assert.equal(await p.locator('[data-task]').nth(1).isChecked(),true);assert.equal(await p.locator('[data-task]').nth(2).isChecked(),false);report('cross-tab stale writes blocked');
   assert.deepEqual(errors,[]);report('no page errors');await context.close();console.log('TOTAL '+count);
