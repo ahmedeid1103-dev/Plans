@@ -14,7 +14,6 @@ A lightweight bilingual planning workspace for organizing learning roadmaps, wor
 - Organize plans into phases and actionable tasks.
 - Track progress at plan and task level.
 - Search plans and filter by category.
-- Export and import JSON backups with validation and confirmation.
 - Persist plans, progress, and language preference in browser local storage.
 - Responsive layout for mobile, tablet, and desktop.
 - Keyboard-accessible controls and status feedback.
@@ -41,7 +40,7 @@ No environment variables or build command are required.
 
 ## Data and privacy
 
-Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans, so export JSON backups regularly. Importing a backup replaces the current plan collection after confirmation. Do not commit personal plan backups to the repository. The app has no authentication and is not intended to store sensitive information.
+Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
 
 ## Bilingual behavior
 
