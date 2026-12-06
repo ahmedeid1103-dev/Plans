@@ -56,10 +56,19 @@ node --check data.js
 node --check i18n.js
 node --check model.js
 node --check locale.js
+node --check views.js
 node --test tests/model.test.cjs
 ```
 
-The app is dependency-free and can be hosted as a static site. Real cross-device synchronization, authentication, and server-side storage are not included in this version.
+For browser regression tests (development only):
+
+```bash
+npm install --no-save --no-package-lock playwright@1.51.1
+npx playwright install chromium
+node tests/browser.cjs
+```
+
+The browser suite runs against a local static server. The app is dependency-free and can be hosted as a static site. Real cross-device synchronization, authentication, and server-side storage are not included in this version.
 
 ## License
 

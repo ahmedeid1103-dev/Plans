@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','i18n.js','model.js','locale.js','views.js'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ let count=0;const report=name=>{count++;console.log('PASS '+name);};
+ try{
+  const context=await browser.newContext({viewport:{width:375,height:812},reducedMotion:'reduce'});
+  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.locator('.plan').count(),1);report('AI only, first load');
+  const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
+  await p.click('#language');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);report('fixed header in RTL');
+  await p.click('#language');await p.locator('[data-plan="ai"]').focus();await p.keyboard.press('Enter');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('[data-task]').count(),12);await p.locator('[data-task]').first().check();assert.equal(await p.locator('#pct').innerText(),'8%');await p.reload();await p.locator('[data-task]').first().waitFor();assert.equal(await p.locator('[data-task]').first().isChecked(),true);report('detail progress and reload persistence');
+  const progress=await p.locator('.progress-panel').boundingBox(),phase=await p.locator('#detail-content article').first().boundingBox(),routine=await p.locator('.secondary-panel').first().boundingBox();assert.ok(progress.y<phase.y&&routine.y>phase.y);report('mobile task-first layout');
+  await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.evaluate(()=>document.activeElement.dataset.plan),'ai');report('keyboard focus restored');
+  await p.click('#new-plan');await p.fill('#plan-title','AI Learning Roadmap');await p.fill('#plan-category','Personal');await p.fill('#plan-description','Custom test');await p.locator('.phase-title').fill('Phase one');await p.locator('.task-title').fill('Task one');
+  await p.click('#language');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');await p.fill('#plan-category','شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('plans-app-v1')).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
+  await p.locator('#more-actions summary').click();await p.keyboard.press('Escape');assert.equal(await p.locator('#more-actions').getAttribute('open'),null);await p.locator('#more-actions summary').click();await p.click('#duplicate-plan');await p.waitForFunction(()=>document.querySelector('#detail-title')?.textContent.includes('(copy)'));report('more actions and duplicate');
+  await p.locator('#more-actions summary').click();await p.click('#delete-plan');await p.locator('#home-title').waitFor();assert.equal(await p.locator('.plan').count(),2);report('delete confirmation');
+  for(const width of [320,375,768,1280]){await p.setViewportSize({width,height:900});for(const dir of ['rtl','ltr']){if(await p.locator('html').getAttribute('dir')!==dir)await p.click('#language');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home overflow '+width+' '+dir);await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'detail overflow '+width+' '+dir);await p.click('#back');await p.locator('#home-title').waitFor();}}
+  report('8 responsive home/detail combinations');
+  await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');report('reduced motion');
+  const second=await context.newPage();await second.goto(url+'/#ai');await second.locator('[data-task]').first().waitFor();await p.locator('[data-task]').nth(1).check();await second.locator('#storage-warning').waitFor();await second.locator('[data-task]').nth(2).check();await p.reload();await p.locator('[data-task]').nth(1).waitFor();assert.equal(await p.locator('[data-task]').nth(1).isChecked(),true);assert.equal(await p.locator('[data-task]').nth(2).isChecked(),false);report('cross-tab stale writes blocked');
+  assert.deepEqual(errors,[]);report('no page errors');await context.close();console.log('TOTAL '+count);
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
