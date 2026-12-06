@@ -91,3 +91,9 @@ html[dir="rtl"] .progress-fill{transform-origin:right center}
   overflow-wrap:anywhere;
   text-align:center;
 }
+
+/* Header remains visually LTR in both languages; only the page content mirrors. */
+header .top{direction:ltr;flex-direction:row}
+header .brand{direction:ltr;flex-direction:row;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+header .header-actions{margin-left:auto}
+header .language{min-width:76px;justify-content:center}
