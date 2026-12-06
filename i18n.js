@@ -1,4 +1,9 @@
 window.PLAN_UI_AR = {
+  "More": "المزيد",
+  "Retry saving": "إعادة محاولة الحفظ",
+  "Reload saved plans": "إعادة تحميل الخطط المحفوظة",
+  "Plans changed in another tab. Reload to use the latest saved data.": "تغيرت الخطط في علامة تبويب أخرى. أعد التحميل لاستخدام آخر بيانات محفوظة.",
+  "Unsupported storage version.": "إصدار التخزين غير مدعوم.",
   "My plans": "خططي",
   "Search plans…": "ابحث في الخطط…",
   "Search plans": "البحث في الخطط",

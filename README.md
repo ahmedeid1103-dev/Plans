@@ -40,7 +40,7 @@ No environment variables or build command are required.
 
 ## Data and privacy
 
-Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. The two former bundled sample plans (work and personal) are removed from previously saved plan lists; the AI roadmap and user-created plans remain. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
+Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. Storage schema v2 removes only untouched former sample plans; edited samples, AI progress and user-created plans remain. Writes check the previously loaded snapshot to avoid silently overwriting newer tab data. Preview and production origins have separate browser storage. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
 
 ## Bilingual behavior
 
@@ -54,10 +54,13 @@ JavaScript syntax checks:
 node --check app.js
 node --check data.js
 node --check i18n.js
+node --check model.js
+node --check locale.js
+node --test tests/model.test.cjs
 ```
 
 The app is dependency-free and can be hosted as a static site. Real cross-device synchronization, authentication, and server-side storage are not included in this version.
 
 ## License
 
-MIT (or choose a license before public distribution).
+No license has been specified.
