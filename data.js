@@ -5,3 +5,20 @@ window.PLAN_SEEDS = [
 {title:'AI Application Engineering',time:'Weeks 3–4 · Advanced',tasks:[['Scope AI Solutions','Identify and design useful AI features.'],['Evaluate AI Applications','Measure accuracy, quality, and reliability.'],['Design and Build Agentic Systems','Build agents that use APIs and tools.'],['Build with Retrieval-Augmented Generation','Ground answers in documents and knowledge bases.'],['Optimize AI Application Performance','Improve latency, cost, and reliability.']],practice:'Build a small agent or document assistant and evaluate its outputs.'},
 {title:'AI Leadership',time:'Week 5 · Strategy',tasks:[['AI Leadership','Explore responsible AI adoption and team strategy.']],practice:'Design an AI-assisted engineering workflow with human approval and testing.'}],link:'https://academy.openai.com/pages/courses'}
 ];
+
+
+// Official learning paths from https://academy.openai.com/pages/courses.
+window.PLAN_ACADEMY_COURSES = Object.freeze({
+  "AI Foundations": "https://academy.openai.com/public/courses/ai-foundations-dnq5w",
+  "Applied AI Foundations": "https://academy.openai.com/public/courses/applied-ai-foundations-szsmv",
+  "Agents and Workflows": "https://academy.openai.com/public/courses/agents-and-workflows-y0qoc",
+  "Get Started with Codex": "https://academy.openai.com/public/courses/get-started-with-codex-jkhsq",
+  "Extend Codex Workflows": "https://academy.openai.com/public/courses/extend-codex-workflows-4e61p",
+  "Scale Codex Across Governed Teams and Systems": "https://academy.openai.com/public/courses/scale-codex-across-teams-and-systems-jr83a",
+  "Scope AI Solutions": "https://academy.openai.com/public/courses/scope-ai-solutions-kjplw",
+  "Evaluate AI Applications": "https://academy.openai.com/public/courses/evaluate-ai-applications-pxds7",
+  "Design and Build Agentic Systems": "https://academy.openai.com/public/courses/design-and-build-agentic-systems-k5uke",
+  "Build with Retrieval-Augmented Generation": "https://academy.openai.com/public/courses/build-with-retrieval-augmented-generation-2v6xg",
+  "Optimize AI Application Performance": "https://academy.openai.com/public/courses/optimize-ai-application-performance-1k50h",
+  "AI Leadership": "https://academy.openai.com/public/courses/ai-leadership-kaf7k"
+});

@@ -514,3 +514,19 @@ main.shell{padding-top:clamp(24px,4vw,48px)!important;padding-bottom:clamp(32px,
 /* Keep overflow menus within the viewport when detail actions wrap on phones. */
 @media(max-width:599px){.action-menu{inset-inline-start:0;inset-inline-end:auto}}
 @media(min-width:761px) and (max-width:899px){.progress-panel .progress-number{font-size:30px}}
+
+
+/* AI Learning Roadmap: stronger phase hierarchy, independent course links. */
+.course-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-inline-start:29px;color:var(--accent);font-size:13px;font-weight:700;text-underline-offset:3px}
+.course-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.academy-roadmap .roadmap-phase{overflow:hidden;padding:0;margin-bottom:clamp(18px,2.6vw,30px)}
+.academy-roadmap .roadmap-phase-heading{display:grid;gap:5px;padding:clamp(16px,3.2vw,28px);background:#eaf1ec;border-inline-start:4px solid var(--accent)}
+.academy-roadmap .roadmap-phase-heading .phase-number{color:var(--accent);font-weight:800}
+.academy-roadmap .roadmap-phase-heading h2{font-size:clamp(20px,3vw,26px);line-height:1.25;margin:0;letter-spacing:0}
+.academy-roadmap .roadmap-phase-heading .phase-desc{margin:0;color:var(--accent);font-weight:600}
+.academy-roadmap .roadmap-task{margin-inline:clamp(14px,2.6vw,26px);padding-block:10px;border-bottom:1px solid var(--line)}
+.academy-roadmap .roadmap-task .task{border:0;padding:7px 0 0}
+.academy-roadmap .roadmap-task .task small{font-size:13px}
+.academy-roadmap .roadmap-phase .practice{margin:14px clamp(14px,2.6vw,26px) clamp(14px,2.6vw,26px);background:var(--soft);border-inline-start:3px solid var(--accent);font-size:14px}
+.academy-roadmap .progress-panel{border-block-start:3px solid var(--accent)}
+@media(max-width:350px){.academy-roadmap .roadmap-phase-heading{padding:14px}.academy-roadmap .roadmap-task .task strong{font-size:14px}}
