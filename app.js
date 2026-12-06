@@ -5,30 +5,7 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':
 const E = escapeHTML;
 const LANG_KEY = 'plans-language-v1';
 let lang='en'; try{if(localStorage.getItem(LANG_KEY)==='ar')lang='ar';}catch{}
-// Opt-in visual QA fixture. Never mix sample plans with normal saved plans.
-const demoMode=new URLSearchParams(location.search).get('demo')==='1';
-const demoPrefix='plans-demo-grid-v1:';
-const demoProgress=new Map();
-const demoSeeds=[];
-if(demoMode){
- const localize=(en,ar)=>{window.PLAN_SEED_AR[en]=ar;return en;};
- const samples=[
-  ['demo-web','Learning',['Frontend Development','تطوير واجهات الويب'],['Learn HTML, CSS and JavaScript through practical projects.','تعلم HTML وCSS وJavaScript من خلال مشاريع عملية.'],['6 weeks','٦ أسابيع'],0,[['Learn layout basics','تعلم أساسيات التخطيط'],['Build a responsive page','أنشئ صفحة متجاوبة'],['Add interactive features','أضف خصائص تفاعلية'],['Publish a portfolio','انشر معرض أعمال']]],
-  ['demo-launch','Work',['Product Launch','إطلاق المنتج'],['Plan the release, coordinate tasks and collect early feedback.','خطط للإطلاق ونسق المهام واجمع الملاحظات المبكرة.'],['3 weeks','٣ أسابيع'],1,[['Define release scope','حدد نطاق الإصدار'],['Prepare launch checklist','جهز قائمة الإطلاق'],['Run acceptance tests','نفذ اختبارات القبول'],['Review feedback','راجع الملاحظات']]],
-  ['demo-fitness','Personal',['Fitness & Wellness','اللياقة والعافية'],['Build a realistic weekly movement and recovery routine.','ابنِ روتينًا أسبوعيًا واقعيًا للحركة والتعافي.'],['4 weeks','٤ أسابيع'],2,[['Set a weekly goal','حدد هدفًا أسبوعيًا'],['Schedule walks','حدد مواعيد المشي'],['Track consistency','تابع الاستمرارية'],['Review the routine','راجع الروتين']]],
-  ['demo-design','Learning',['UI/UX Design Fundamentals','أساسيات تصميم تجربة وواجهة المستخدم'],['Practice visual hierarchy, accessibility and responsive design.','تدرب على التسلسل البصري وإمكانية الوصول والتصميم المتجاوب.'],['5 weeks','٥ أسابيع'],3,[['Study layout principles','ادرس مبادئ التخطيط'],['Review accessible controls','راجع عناصر التحكم الميسرة'],['Prototype key screens','صمم نموذج الشاشات الأساسية'],['Review the design','راجع التصميم']]],
-  ['demo-reading','Personal',['Reading Challenge','تحدي القراءة'],['Create a reading habit and record key ideas from every book.','كوّن عادة القراءة وسجل الأفكار الأساسية من كل كتاب.'],['2 weeks','أسبوعان'],4,[['Choose a book','اختر كتابًا'],['Set reading sessions','حدد جلسات القراءة'],['Write notes','اكتب الملاحظات'],['Summarize takeaways','لخص أهم الأفكار']]]
- ];
- for(const [id,category,title,description,duration,completed,tasks] of samples){
-  demoProgress.set(id,completed);
-  demoSeeds.push({id,category,title:localize(...title),description:localize(...description),duration:localize(...duration),unit:'tasks',phases:[
-   {title:localize('Getting started','البداية'),time:localize('Phase 1','المرحلة الأولى'),tasks:tasks.slice(0,2).map(t=>[localize(...t),''])},
-   {title:localize('Follow through','التنفيذ والمتابعة'),time:localize('Phase 2','المرحلة الثانية'),tasks:tasks.slice(2).map(t=>[localize(...t),''])}
-  ]});
- }
-}
-const activeSeeds=demoMode?[...window.PLAN_SEEDS,...demoSeeds]:window.PLAN_SEEDS;
-const originals=seedPlans(activeSeeds);
+const originals=seedPlans(window.PLAN_SEEDS);
 const locale=()=>window.PlansLocale.translator(lang,window.PLAN_UI_AR,window.PLAN_SEED_AR,originals);
 const tr=value=>locale().tr(value);
 const planText=(p,k)=>locale().plan(p,k);
@@ -70,7 +47,7 @@ const planIcon=p=>p.id==='ai'?icons.ai:Object.hasOwn(icons,p.category)?icons[p.c
 let plans, editing=null, returnHash='', draftDirty=false;
 let snapshot,storageOK=true,unsaved=false,returnFocus=null;
 function notify(message){$('status').textContent=tr(message);}
-function storageObject(){try{const storage=window.localStorage;if(!demoMode)return storage;return {getItem:key=>storage.getItem(demoPrefix+key),setItem:(key,value)=>storage.setItem(demoPrefix+key,value)};}catch{return null;}}
+function storageObject(){try{return window.localStorage;}catch{return null;}}
 function renderStorage(){
  storageOK=snapshot.state==='ready';
  $('storage-warning').classList.toggle('hidden',storageOK);
@@ -78,13 +55,13 @@ function renderStorage(){
  $('storage-retry').textContent=tr('Retry saving');$('storage-retry').classList.toggle('hidden',snapshot.state!=='unavailable');
  $('storage-reload').textContent=tr('Reload saved plans');$('storage-reload').classList.toggle('hidden',snapshot.state==='unavailable');
 }
-function load(){snapshot=loadModel(storageObject(),activeSeeds);if(demoMode&&snapshot.raw===null){for(const p of snapshot.plans){if(!demoProgress.has(p.id))continue;p.phases.flatMap(ph=>ph.tasks).forEach((t,i)=>{t.done=i<demoProgress.get(p.id);});}}renderStorage();return snapshot.plans;}
+function load(){snapshot=loadModel(storageObject(),window.PLAN_SEEDS);renderStorage();return snapshot.plans;}
 function save(){snapshot=persist(storageObject(),plans,snapshot);unsaved=snapshot.state!=='ready';renderStorage();return !unsaved;}
 function savedNotice(message){notify(save()?message:'Changes are available for this session only.');}
 $('storage-retry').onclick=()=>{savedNotice('Plan saved.');if(activeView==='detail'){const p=plans.find(x=>x.id===location.hash.slice(1));if(p)updateProgress(p);}};
 $('storage-reload').onclick=()=>{if((unsaved||draftDirty)&&!ask('Discard unsaved changes?'))return;unsaved=false;draftDirty=false;location.reload();};
 window.addEventListener('storage',event=>{
- if(event.key!==(demoMode?demoPrefix+KEY:KEY)&&event.key!==null)return;
+ if(event.key!==KEY&&event.key!==null)return;
  try{if(storageObject()?.getItem(KEY)===snapshot.raw)return;}catch{}
  snapshot={...snapshot,state:'conflict'};renderStorage();
  if(activeView==='detail'){const p=plans.find(x=>x.id===location.hash.slice(1));if(p)updateProgress(p);}
