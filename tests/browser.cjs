@@ -2,8 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
-const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
-const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','i18n.js','model.js','locale.js','views.js'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','i18n.js','model.js','locale.js','views.js','assets/plans-icon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port;
