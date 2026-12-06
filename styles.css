@@ -73,3 +73,21 @@ html[dir="rtl"] .progress-fill{transform-origin:right center}
 @media(hover:hover) and (pointer:fine){.plan:hover .arrow svg{transform:translateX(2px)}}
 @media(prefers-reduced-motion:reduce){.card-footer .arrow svg{transition:none!important}.plan:hover .arrow svg{transform:none!important}}
 @media(max-width:760px){.cards{grid-template-columns:1fr}.plan{min-height:210px;padding:18px;gap:14px}.search-field{max-width:none;width:100%}.filter-row:has(>select.hidden){grid-template-columns:1fr}.card-copy h3{font-size:18px}}
+
+
+/* Compact category label — soft green, rectangular, shared across categories. */
+.plan .tag{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  max-width:100%;
+  padding:4px 9px;
+  border-radius:4px;
+  background:#e7f2eb;
+  color:#276044;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+  text-align:center;
+}
