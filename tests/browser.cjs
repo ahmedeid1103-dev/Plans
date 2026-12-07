@@ -53,7 +53,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
     if(width<900)assert.ok(progress.y<phase.y,'stacked detail '+label);
     else assert.ok(dir==='rtl'?progress.x<phase.x:progress.x>phase.x,'sidebar direction '+label);
     await p.locator('#more-actions summary').click();
-    const menu=await p.locator('.action-menu').boundingBox();
+    const menu=await p.locator('#more-actions .action-menu').boundingBox();
     assert.ok(menu.x>=-1&&menu.x+menu.width<=width+1,'menu bounds '+label);
     await p.keyboard.press('Escape');
     await p.click('#edit-plan');await p.locator('#plan-form').waitFor();
