@@ -13,7 +13,7 @@ const phaseText=(p,ph,k)=>locale().phase(p,ph,k);
 const taskText=(p,ph,t,k)=>locale().task(p,ph,t,k);
 const ar = () => lang==='ar';
 const categoryText = value => ['Learning','Work','Personal'].includes(value)?tr(value):value;
-const categoryValue = value => ['Learning','Work','Personal'].find(c=>value.trim().toLowerCase()===c.toLowerCase()||value.trim()===window.PLAN_UI_AR[c])||value.trim();
+const categoryValue = value => ['Learning','Personal','Work'].find(c=>value.trim().toLowerCase()===c.toLowerCase()||value.trim()===window.PLAN_UI_AR[c])||value.trim();
 const formatDuration = p => p.duration ? planText(p,'duration') : ar()? `${p.phases.length} مراحل`:`${p.phases.length} phases`;
 const ask = message => window.confirm(tr(message));
 const textSource=new WeakMap(), attrSource=new WeakMap();
@@ -33,7 +33,7 @@ function translateUI(root){
     }
   });
 }
-function applyLanguage(){document.documentElement.lang=lang;document.documentElement.dir=ar()?'rtl':'ltr';$('language-label').textContent=ar()?'English':'العربية';$('language').lang=ar()?'en':'ar';$('language').setAttribute('aria-label',ar()?'التبديل إلى الإنجليزية':'Switch to Arabic');translateUI(document.body);document.querySelectorAll('#categories option').forEach(o=>o.label=categoryText(o.value));}
+function applyLanguage(){document.documentElement.lang=lang;document.documentElement.dir=ar()?'rtl':'ltr';$('language-label').textContent=ar()?'English':'العربية';$('language').lang=ar()?'en':'ar';$('language').setAttribute('aria-label',ar()?'التبديل إلى الإنجليزية':'Switch to Arabic');translateUI(document.body);document.querySelectorAll('#plan-category option').forEach(o=>o.label=categoryText(o.value));}
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const icons = Object.freeze({
