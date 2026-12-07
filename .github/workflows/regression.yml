@@ -1,7 +1,7 @@
 name: Plans regression tests
 on:
   push:
-    branches: [feature/clean-plans-ui]
+    branches: [feature/**]
   pull_request:
     branches: [main]
 permissions:
