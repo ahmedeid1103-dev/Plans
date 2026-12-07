@@ -134,7 +134,7 @@ $('home-link').onclick=event=>{
   else route();
 };
 $('back').onclick=()=>{returnFocus={plan:location.hash.slice(1)};location.hash='';};$('new-plan').onclick=()=>openEditor();$('search').oninput=renderCards;$('category-filter').onchange=renderCards;
-function chooseLanguage(next){
+function chooseLanguage(next,{keyboard=false}={}){
   const button=$('language').querySelector('[data-language="'+next+'"]');
   if(!button||next===lang)return;
   lang=next;
@@ -144,18 +144,23 @@ function chooseLanguage(next){
   if(!$('editor').classList.contains('hidden')){
     $('editor-title').textContent=tr(editing?'Edit plan':'New plan');$('form-error').textContent='';
   }else{route({preserveFocus:true});}
-  button.focus({preventScroll:true});
+  if(keyboard)button.focus({preventScroll:true});
+  else if(document.activeElement===button)button.blur();
 }
 const languageSwitch=$('language');
 let languageSwipe=null, lastLanguageSwipe=0;
 languageSwitch.addEventListener('click',event=>{
-  if(event.detail>0 && lastLanguageSwipe && performance.now()-lastLanguageSwipe<450){event.preventDefault();return;}
+  if(event.detail>0&&lastLanguageSwipe&&performance.now()-lastLanguageSwipe<450){event.preventDefault();return;}
   const choice=event.target.closest('[data-language]');
-  if(choice)chooseLanguage(choice.dataset.language);
+  if(!choice)return;
+  const keyboard=event.detail===0;
+  chooseLanguage(choice.dataset.language,{keyboard});
+  if(!keyboard&&document.activeElement===choice)choice.blur();
 });
 languageSwitch.addEventListener('keydown',event=>{
   if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
-  event.preventDefault();chooseLanguage(event.key==='ArrowLeft'?'en':'ar');
+  event.preventDefault();
+  chooseLanguage(event.key==='ArrowLeft'?'en':'ar',{keyboard:true});
 });
 const languageThumb=languageSwitch.querySelector('.language-thumb');
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));

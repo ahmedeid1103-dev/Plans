@@ -572,6 +572,7 @@ header .header-actions .language{
 .language-switch.is-dragging .language-thumb{transform:translateX(var(--language-drag-x,0px));transition:none}
 .language-switch button{appearance:none;position:relative;display:grid;place-items:center;width:100%;height:100%;padding:0;background:transparent;border:0;border-radius:7px;color:var(--muted);font:650 13px/1 system-ui,sans-serif;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .language-switch button[aria-pressed="true"]{color:var(--ink)}
-.language-switch button:focus-visible{outline:none;color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
-@media(forced-colors:active){.language-switch button:focus-visible{outline:2px solid CanvasText;outline-offset:-4px;text-decoration:none}}
+.language-switch button:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+@media(hover:none) and (pointer:coarse){.language-switch button:focus-visible{outline:none}}
+@media(forced-colors:active){.language-switch button:focus-visible{outline:2px solid CanvasText;outline-offset:-5px}}
 @media(prefers-reduced-motion:reduce){.language-thumb{transition:none}}
