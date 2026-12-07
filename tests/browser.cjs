@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   await ar.press('ArrowLeft');assert.equal(await en.getAttribute('aria-pressed'),'true');
   await en.press('ArrowRight');assert.equal(await ar.getAttribute('aria-pressed'),'true');
   assert.equal(await ar.evaluate(e=>e===document.activeElement&&e.matches(':focus-visible')),true);
-  assert.deepEqual(await ar.evaluate(e=>{const style=getComputedStyle(e);return [style.outlineStyle,style.textDecorationLine];}),['none','underline']);
+  assert.deepEqual(await ar.evaluate(e=>{const style=getComputedStyle(e);return [style.outlineStyle,style.textDecorationLine];}),['solid','none']);
   assertHeaderStable(headerBeforeSwipe,await headerGeometry(),'swipe and arrow switching preserve header geometry');
   report('language swipes both ways and supports keyboard arrows');
   const touchContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
@@ -65,11 +65,13 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    };
    await phone.locator('[data-language=ar]').tap();await phone.waitForFunction(()=>document.documentElement.lang==='ar');
-   assert.equal(await phone.locator('[data-language=ar]').evaluate(e=>getComputedStyle(e).outlineStyle),'none');
+   const noFocusMark=button=>button.evaluate(e=>{const s=getComputedStyle(e);return e!==document.activeElement&&s.outlineStyle==='none'&&s.textDecorationLine==='none';});
+   assert.ok(await noFocusMark(phone.locator('[data-language=ar]')));
    await phone.locator('[data-language=en]').tap();await phone.waitForFunction(()=>document.documentElement.lang==='en');
    await swipe(x-24,x+24);await phone.waitForFunction(()=>document.documentElement.lang==='ar');
    await swipe(x+24,x-24);assert.equal(await phoneSwitch.getAttribute('data-active'),'en');
    await swipe(x-24,x+24);await phone.waitForFunction(()=>document.documentElement.lang==='ar');
+   assert.ok(await noFocusMark(phone.locator('[data-language=ar]')));
    const thumb=phone.locator('.language-thumb');
    const thumbX=()=>thumb.evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
    await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===37);
