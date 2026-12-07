@@ -54,6 +54,7 @@ At <=350px stack search and category filter and reduce shell/panel padding. On t
 - Plan card: white surface, 12px radius, 44px symbol, category label, title/description, metadata, progress and directional arrow. Entire card is keyboard-operable; avoid nested interactive controls.
 - Detail: back link, heading, edit and more actions; progress sidebar only from 900px; menu anchored within viewport. Tasks have checkbox plus wrapping text, minimum 44px row height. Destructive operations require existing confirmation.
 - Editor: labeled inputs, optional fields, phases and tasks, safe cancel/save. Long text wraps. Keep errors and status readable; never truncate required field labels.
+- Editor Category dropdown: use the 44px field surface (white, `--line` border, 8px radius, visible focus ring) as its trigger; anchor the options menu using the existing `.action-menu` border, radius and subtle shadow. Keep the check state, keyboard navigation, Escape/outside-click dismissal, and RTL alignment consistent.
 - States: empty, focus, hover (fine pointer), active, checked, error, unsaved, disabled when applicable. Respect prefers-reduced-motion. Do not rely solely on color for status.
 - RTL: mirror content layout and directional arrows, keep header physically LTR. Use padding-inline, margin-inline, inset-inline, text-align:start and dir=auto for user-authored content. Progress fill follows reading direction.
 
