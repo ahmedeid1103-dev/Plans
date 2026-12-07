@@ -530,3 +530,21 @@ main.shell{padding-top:clamp(24px,4vw,48px)!important;padding-bottom:clamp(32px,
 .academy-roadmap .roadmap-phase .practice{margin:14px clamp(14px,2.6vw,26px) clamp(14px,2.6vw,26px);background:var(--soft);border-inline-start:3px solid var(--accent);font-size:14px}
 .academy-roadmap .progress-panel{border-block-start:3px solid var(--accent)}
 @media(max-width:350px){.academy-roadmap .roadmap-phase-heading{padding:14px}.academy-roadmap .roadmap-task .task strong{font-size:14px}}
+
+/* Category dropdown: reuse the field and anchored action-menu patterns. */
+.category-select{position:relative;width:100%;min-width:0}
+.category-trigger{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-family:inherit;font-size:15px;font-weight:400;line-height:1.4;text-align:start;cursor:pointer;transition:border-color var(--motion-fast) ease,background var(--motion-fast) ease}
+.category-trigger::-webkit-details-marker{display:none}
+.category-trigger::marker{content:""}
+.category-trigger:hover{border-color:#a8ada9;background:#fdfdfd}
+.category-trigger:focus-visible{outline:3px solid #5c9c83;outline-offset:3px}
+.category-select[open] .category-trigger{border-color:#a8ada9}
+.category-chevron{width:16px;height:16px;flex:none;color:var(--muted);transition:transform var(--motion-fast) var(--motion-ease)}
+.category-select[open] .category-chevron{transform:rotate(180deg)}
+.category-menu{inset-inline-start:0;inset-inline-end:0;top:calc(100% + 6px);min-width:100%;max-width:100%;padding:5px}
+.category-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-family:inherit;font-size:13px;font-weight:500;line-height:1.4;text-align:start;cursor:pointer}
+.category-option:hover,.category-option:focus-visible{background:var(--soft)}
+.category-option:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.category-option[aria-checked="true"]{background:var(--soft);font-weight:650}
+.category-option-check{width:16px;height:16px;flex:none;color:var(--accent)}
+.category-option-check[hidden]{display:none}
