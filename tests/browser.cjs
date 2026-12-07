@@ -34,14 +34,48 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   report('matching header icon and favicon, stable initial header');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
-  await p.click('#language');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
+  await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
   assertHeaderStable(headerBeforeLanguage,await headerGeometry(),'header stable after language switch');
   const transitions=await p.evaluate(()=>['.brand','#language','.plan','.back'].map(s=>({selector:s,property:getComputedStyle(document.querySelector(s)).transitionProperty})));
   for(const item of transitions)assert.ok(!item.property.split(',').map(v=>v.trim()).includes('transform'),item.selector+' must not animate transform');
   report('fixed LTR header, fixed-width language switch, no transform transitions');
-  assert.equal(await p.locator('header').evaluate(e=>getComputedStyle(e).borderBottomWidth),'0px');assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e).fontSize),'13px');assert.equal(Math.round((await p.locator('#language').boundingBox()).height),34);assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e,'::after').top),'-5px');report('seamless header and readable language switch');
+  assert.equal(await p.locator('header').evaluate(e=>getComputedStyle(e).borderBottomWidth),'0px');assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e.querySelector('button')).fontSize),'13px');assert.equal(Math.round((await p.locator('#language').boundingBox()).height),44);assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e,'::before').top),'5px');report('seamless header and readable language switch');
+  const en=p.locator('[data-language=en]'),ar=p.locator('[data-language=ar]');
+  assert.equal(await en.getAttribute('aria-pressed'),'false');
+  assert.equal(await ar.getAttribute('aria-pressed'),'true');
+  const headerBeforeSwipe=await headerGeometry(),bounds=await p.locator('#language').boundingBox(),cx=bounds.x+bounds.width/2,cy=bounds.y+bounds.height/2;
+  await p.mouse.move(cx+24,cy);await p.mouse.down();await p.mouse.move(cx-24,cy,{steps:5});await p.mouse.up();
+  assert.equal(await p.locator('html').getAttribute('dir'),'ltr');
+  await p.mouse.move(cx-24,cy);await p.mouse.down();await p.mouse.move(cx+24,cy,{steps:5});await p.mouse.up();
+  assert.equal(await p.locator('html').getAttribute('dir'),'rtl');
+  await ar.press('ArrowLeft');assert.equal(await en.getAttribute('aria-pressed'),'true');
+  await en.press('ArrowRight');assert.equal(await ar.getAttribute('aria-pressed'),'true');
+  assertHeaderStable(headerBeforeSwipe,await headerGeometry(),'swipe and arrow switching preserve header geometry');
+  report('language swipes both ways and supports keyboard arrows');
+  const touchContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+  try{
+   const phone=await touchContext.newPage();await phone.goto(url);
+   const phoneSwitch=phone.locator('#language'),r=await phoneSwitch.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+   const cdp=await touchContext.newCDPSession(phone);
+   const swipe=async(from,to)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from,y}]});
+    for(let i=1;i<=4;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:from+(to-from)*i/4,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   };
+   await phone.locator('[data-language=ar]').tap();await phone.waitForFunction(()=>document.documentElement.lang==='ar');
+   await phone.locator('[data-language=en]').tap();await phone.waitForFunction(()=>document.documentElement.lang==='en');
+   await swipe(x-24,x+24);await phone.waitForFunction(()=>document.documentElement.lang==='ar');
+   await swipe(x+24,x-24);assert.equal(await phoneSwitch.getAttribute('data-active'),'en');
+   await swipe(x-24,x+24);await phone.waitForFunction(()=>document.documentElement.lang==='ar');
+   assert.equal(await phone.locator('.language-thumb').evaluate(e=>getComputedStyle(e).transitionProperty),'transform');
+   assert.notEqual(await phone.locator('.language-thumb').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
+   await phone.reload();assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
+  }finally{await touchContext.close();}
+  report('mobile touch swipes, tap, animated indicator, and saved language');
+
+
   await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();await p.locator('#home-link').click();await p.locator('#home-title').waitFor();await p.click('#new-plan');await p.fill('#plan-title','Unsaved draft');await p.locator('#home-link').click();await p.locator('#home-title').waitFor();report('brand returns home from plan and editor');
-  await p.click('#language');await p.locator('[data-plan="ai"]').focus();await p.keyboard.press('Enter');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('[data-task]').count(),12);await p.locator('[data-task]').first().check();assert.equal(await p.locator('#pct').innerText(),'8%');await p.reload();await p.locator('[data-task]').first().waitFor();assert.equal(await p.locator('[data-task]').first().isChecked(),true);report('detail progress and reload persistence');
+  await p.click('#language [aria-pressed="false"]');await p.locator('[data-plan="ai"]').focus();await p.keyboard.press('Enter');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('[data-task]').count(),12);await p.locator('[data-task]').first().check();assert.equal(await p.locator('#pct').innerText(),'8%');await p.reload();await p.locator('[data-task]').first().waitFor();assert.equal(await p.locator('[data-task]').first().isChecked(),true);report('detail progress and reload persistence');
   const links=p.locator('.course-link');
   assert.equal(await links.count(),12);
   const hrefs=await links.evaluateAll(as=>as.map(a=>a.href));
@@ -50,13 +84,13 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   await context.route('https://academy.openai.com/**',r=>r.fulfill({body:'Academy test page'}));
   const popupPromise=p.waitForEvent('popup');await links.first().click();const popup=await popupPromise;await popup.waitForLoadState();assert.equal(popup.url(),hrefs[0]);await popup.close();
   assert.equal(await p.locator('#pct').innerText(),'8%');
-  await p.click('#language');assert.match(await links.first().innerText(),/افتح الكورس/);assert.equal(await links.count(),12);await p.click('#language');
+  await p.click('#language [aria-pressed="false"]');assert.match(await links.first().innerText(),/افتح الكورس/);assert.equal(await links.count(),12);await p.click('#language [aria-pressed="false"]');
   report('12 direct Academy links, bilingual labels, no progress change on click');
 
   const progress=await p.locator('.progress-panel').boundingBox(),phase=await p.locator('#detail-content article').first().boundingBox(),routine=await p.locator('.secondary-panel').first().boundingBox();assert.ok(progress.y<phase.y&&routine.y>phase.y);report('mobile task-first layout');
   await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.evaluate(()=>document.activeElement.dataset.plan),'ai');report('keyboard focus restored');
   await p.click('#new-plan');await p.fill('#plan-title','AI Learning Roadmap');await p.fill('#plan-description','Custom test');await p.locator('#category-trigger').focus();await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.dataset.category),'Learning');assert.deepEqual(await p.locator('.category-option').evaluateAll(os=>os.map(o=>o.dataset.category)),['Learning','Personal','Work']);await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.dataset.category),'Personal');await p.keyboard.press('Enter');assert.equal(await p.inputValue('#plan-category'),'Personal');await p.locator('.phase-title').fill('Phase one');await p.locator('.task-title').fill('Task one');
-  await p.click('#language');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');assert.equal(await p.inputValue('#plan-category'),'Personal');assert.equal(await p.locator('#category-current').innerText(),'شخصي');assert.equal(await p.locator('[data-category="Personal"] .category-option-label').textContent().then(value=>value.trim()),'شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('plans-app-v1')).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
+  await p.click('#language [aria-pressed="false"]');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');assert.equal(await p.inputValue('#plan-category'),'Personal');assert.equal(await p.locator('#category-current').innerText(),'شخصي');assert.equal(await p.locator('[data-category="Personal"] .category-option-label').textContent().then(value=>value.trim()),'شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('plans-app-v1')).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
   await p.locator('#more-actions summary').click();await p.keyboard.press('Escape');assert.equal(await p.locator('#more-actions').getAttribute('open'),null);await p.locator('#more-actions summary').click();await p.click('#duplicate-plan');await p.waitForFunction(()=>document.querySelector('#detail-title')?.textContent.includes('(copy)'));report('more actions and duplicate');
   await p.locator('#more-actions summary').click();await p.click('#delete-plan');await p.locator('#home-title').waitFor();assert.equal(await p.locator('.plan').count(),2);report('delete confirmation');
   // Cover the responsive breakpoints, both languages and all primary screens.
@@ -65,7 +99,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
    await p.setViewportSize({width,height:900});
    for(const dir of ['rtl','ltr']){
     if(await p.locator('html').getAttribute('dir')!==dir){
-     const beforeSwitch=await headerGeometry();await p.click('#language');assertHeaderStable(beforeSwitch,await headerGeometry(),'header stable while switching to '+dir+' at '+width);
+     const beforeSwitch=await headerGeometry();await p.click('#language [aria-pressed="false"]');assertHeaderStable(beforeSwitch,await headerGeometry(),'header stable while switching to '+dir+' at '+width);
     }
     const label=width+' '+dir;
     const homeHeader=await headerGeometry();
@@ -78,9 +112,9 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
     assertHeaderStable(homeHeader,await headerGeometry(),'header stable on detail '+label);
     assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none','no route animation '+label);
     if((width===320||width===1280)&&dir==='rtl'){
-     const beforeDetailSwitch=await headerGeometry();await p.click('#language');await p.waitForFunction(()=>document.documentElement.dir==='ltr');
+     const beforeDetailSwitch=await headerGeometry();await p.click('#language [aria-pressed="false"]');await p.waitForFunction(()=>document.documentElement.dir==='ltr');
      assertHeaderStable(beforeDetailSwitch,await headerGeometry(),'detail header stable in English '+label);
-     const beforeReturnSwitch=await headerGeometry();await p.click('#language');await p.waitForFunction(()=>document.documentElement.dir==='rtl');
+     const beforeReturnSwitch=await headerGeometry();await p.click('#language [aria-pressed="false"]');await p.waitForFunction(()=>document.documentElement.dir==='rtl');
      assertHeaderStable(beforeReturnSwitch,await headerGeometry(),'detail header stable in Arabic '+label);
     }
     await noOverflow('detail overflow '+label);
@@ -107,6 +141,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();
   assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');report('no route movement with normal motion preference');
   await p.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await p.locator('.language-thumb').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
   assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');
   assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e).transitionProperty.includes('transform')),false);
   report('reduced motion remains respected');

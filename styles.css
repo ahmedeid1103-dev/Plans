@@ -562,3 +562,14 @@ header .header-actions .language{
 .task input{transition:none}
 .card-footer .arrow svg{transition:none}
 @media(hover:hover) and (pointer:fine){.plan:hover .arrow svg{transform:none}}
+
+
+/* Compact, fixed LTR language control: move only the selected indicator. */
+.language-switch{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:80px;height:44px;direction:ltr;touch-action:pan-y;user-select:none}
+.language-switch::before{content:'';position:absolute;inset:5px 0;background:#edf0ee;border:1px solid var(--line);border-radius:8px;z-index:-2;pointer-events:none}
+.language-thumb{position:absolute;inset:8px auto 8px 3px;width:37px;background:var(--paper);border:1px solid var(--line);border-radius:6px;z-index:-1;pointer-events:none;transform:translateX(0);transition:transform var(--motion-view,180ms) var(--motion-ease,ease)}
+.language-switch[data-active="ar"] .language-thumb{transform:translateX(37px)}
+.language-switch button{appearance:none;position:relative;display:grid;place-items:center;width:100%;height:100%;padding:0;background:transparent;border:0;border-radius:7px;color:var(--muted);font:650 13px/1 system-ui,sans-serif;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.language-switch button[aria-pressed="true"]{color:var(--ink)}
+.language-switch button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+@media(prefers-reduced-motion:reduce){.language-thumb{transition:none}}
