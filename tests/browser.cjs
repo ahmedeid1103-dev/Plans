@@ -26,7 +26,12 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   const faviconHref=await p.locator('link[rel="icon"]').getAttribute('href');assert.equal(faviconHref,'assets/plans-favicon.svg');
   const faviconSource=fs.readFileSync(path.join(root,faviconHref),'utf8');assert.match(faviconSource,/fill="#000000"/);assert.match(faviconSource,/stroke="#FFFFFF"/);assert.match(faviconSource,/viewBox="0 0 32 32"/);
   const headerAtHome=await headerGeometry();assert.equal(headerAtHome.gutter,'stable both-edges');
-  report('dedicated high-contrast favicon and stable initial header');
+  const headerIcon=await p.locator('.logo img').getAttribute('src');
+  assert.equal(headerIcon,'assets/plans-icon.svg');
+  assert.equal(fs.readFileSync(path.join(root,headerIcon),'utf8'),faviconSource,'The header and tab use the same Plans mark');
+  assert.match(faviconSource,/M6\.5 9\.5h9M6\.5 15\.5h7M6\.5 21\.5h5/);
+  assert.ok(await p.locator('.logo img').evaluate(img=>img.complete && img.naturalWidth>0));
+  report('matching header icon and favicon, stable initial header');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
