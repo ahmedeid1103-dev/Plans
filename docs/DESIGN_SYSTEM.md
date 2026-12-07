@@ -68,3 +68,12 @@ The browser regression suite tests 15 widths (320, 375, 390, 599, 600, 760, 768,
 3. Update this file and tests in the same change when UI rules change. Remove conflicting overrides when refactoring; do not change the original brand or compact language control without approval.
 4. Run regression tests and review a Vercel Preview. Do not label untested changes as verified.
 5. Merge only after review and explicit approval. Main remains production.
+
+## Header stability and favicon addendum
+
+- Keep the approved 30px header brand asset in the application header.
+- Use a dedicated vector asset, assets/plans-favicon.svg, for the browser tab. It is an icon-only, high-contrast black rounded square with a white plan-list/check silhouette, optimized for 16px and 32px. No wordmark, gradient, or 3D detail.
+- Reserve a stable scrollbar gutter on both inline edges so route-height changes do not shift the centered header or shell.
+- Keep the language control at a fixed 80px inline size in both English and Arabic.
+- Do not use translate/scale transforms or movement animations for route changes, header controls, cards, or pressed states. Use color/border feedback only; retain the progress fill and directional RTL transforms.
+- Verify header geometry on Home, Plan detail, and Editor in EN and AR at 320, 375, 390, 599, 600, 760, 768, 899, 900, 1024, 1099, 1100, 1280, 1440, and 1920px.

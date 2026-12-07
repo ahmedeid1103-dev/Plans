@@ -115,14 +115,8 @@ const pct=p=>Math.round(doneCount(p)/taskCount(p)*100);
 let activeView='home';
 function show(id){
   if(activeView===id)return;
-  const previous=activeView;
-  ['home','detail','editor'].forEach(k=>{
-    const section=$(k);
-    section.classList.remove('view-enter','view-return');
-    section.classList.toggle('hidden',k!==id);
-  });
+  ['home','detail','editor'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
   activeView=id;
-  $(id).classList.add(id==='home'||previous==='editor'?'view-return':'view-enter');
 }
 function updateProgress(p){$('pct').textContent=pct(p)+'%';$('fill').style.transform='scaleX('+pct(p)/100+')';$('track').setAttribute('aria-valuenow',pct(p));$('progress-text').textContent=ar()?`تم إنجاز ${doneCount(p)} من ${taskCount(p)} ${tr(p.unit)}`:`${doneCount(p)} of ${taskCount(p)} ${p.unit} completed`;$('storage-note').textContent=tr(storageOK?'Progress is saved on this device.':'Changes are available for this session only.');}
 function openEditor(p){returnFocus=p?{detail:p.id}:{control:'new-plan'};editing=p||null;returnHash=location.hash;draftDirty=false;$('editor-title').textContent=tr(p?'Edit plan':'New plan');$('plan-title').value=p?.title||'';$('plan-category').value=p?.category||'Learning';syncCategoryDropdown();$('plan-description').value=p?.description||'';$('plan-intro').value=p?.intro||'';$('plan-duration').value=p?.duration||'';$('plan-link').value=p?.link||'';$('phase-list').replaceChildren();$('form-error').textContent='';if(p)p.phases.forEach(addPhase);else addPhase();show('editor');$('editor-title').focus();window.scrollTo(0,0);}

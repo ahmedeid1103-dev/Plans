@@ -3,18 +3,37 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','i18n.js','model.js','locale.js','views.js','assets/plans-icon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
+const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','i18n.js','model.js','locale.js','views.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  let count=0;const report=name=>{count++;console.log('PASS '+name);};
  try{
-  const context=await browser.newContext({viewport:{width:375,height:812},reducedMotion:'reduce'});
+  const context=await browser.newContext({viewport:{width:375,height:812},reducedMotion:'no-preference'});
   const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
-  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.locator('.plan').count(),1);report('AI only, first load');
+  const headerGeometry=async()=>p.evaluate(()=>{
+   const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*100)/100);};
+   return {header:box('header'),brand:box('.brand'),logo:box('.logo img'),language:box('#language'),gutter:getComputedStyle(document.documentElement).scrollbarGutter};
+  });
+  const assertHeaderStable=(before,after,label)=>{
+   for(const key of ['header','brand','logo','language']){
+    for(let i=0;i<4;i++)assert.ok(Math.abs(before[key][i]-after[key][i])<.51, label+' '+key+'['+i+'] moved '+before[key][i]+' -> '+after[key][i]);
+   }
+   assert.equal(after.gutter,'stable both-edges',label+' scrollbar gutter');
+  };
+  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.locator('.plan').count(),1);
+  const faviconHref=await p.locator('link[rel="icon"]').getAttribute('href');assert.equal(faviconHref,'assets/plans-favicon.svg');
+  const faviconSource=fs.readFileSync(path.join(root,faviconHref),'utf8');assert.match(faviconSource,/fill="#000000"/);assert.match(faviconSource,/stroke="#FFFFFF"/);assert.match(faviconSource,/viewBox="0 0 32 32"/);
+  const headerAtHome=await headerGeometry();assert.equal(headerAtHome.gutter,'stable both-edges');
+  report('dedicated high-contrast favicon and stable initial header');
+  const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
-  await p.click('#language');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);report('fixed header in RTL');
+  await p.click('#language');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
+  assertHeaderStable(headerBeforeLanguage,await headerGeometry(),'header stable after language switch');
+  const transitions=await p.evaluate(()=>['.brand','#language','.plan','.back'].map(s=>({selector:s,property:getComputedStyle(document.querySelector(s)).transitionProperty})));
+  for(const item of transitions)assert.ok(!item.property.split(',').map(v=>v.trim()).includes('transform'),item.selector+' must not animate transform');
+  report('fixed LTR header, fixed-width language switch, no transform transitions');
   assert.equal(await p.locator('header').evaluate(e=>getComputedStyle(e).borderBottomWidth),'0px');assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e).fontSize),'13px');assert.equal(Math.round((await p.locator('#language').boundingBox()).height),34);assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e,'::after').top),'-5px');report('seamless header and readable language switch');
   await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();await p.locator('#home-link').click();await p.locator('#home-title').waitFor();await p.click('#new-plan');await p.fill('#plan-title','Unsaved draft');await p.locator('#home-link').click();await p.locator('#home-title').waitFor();report('brand returns home from plan and editor');
   await p.click('#language');await p.locator('[data-plan="ai"]').focus();await p.keyboard.press('Enter');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('[data-task]').count(),12);await p.locator('[data-task]').first().check();assert.equal(await p.locator('#pct').innerText(),'8%');await p.reload();await p.locator('[data-task]').first().waitFor();assert.equal(await p.locator('[data-task]').first().isChecked(),true);report('detail progress and reload persistence');
@@ -40,14 +59,25 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   for(const width of [320,375,390,599,600,760,768,899,900,1024,1099,1100,1280,1440,1920]){
    await p.setViewportSize({width,height:900});
    for(const dir of ['rtl','ltr']){
-    if(await p.locator('html').getAttribute('dir')!==dir)await p.click('#language');
+    if(await p.locator('html').getAttribute('dir')!==dir){
+     const beforeSwitch=await headerGeometry();await p.click('#language');assertHeaderStable(beforeSwitch,await headerGeometry(),'header stable while switching to '+dir+' at '+width);
+    }
     const label=width+' '+dir;
+    const homeHeader=await headerGeometry();
     await noOverflow('home overflow '+label);
     const heading=await p.locator('#home-title').boundingBox(),action=await p.locator('#new-plan').boundingBox();
     assert.ok(Math.abs(heading.y+heading.height/2-action.y-action.height/2)<=1,'title alignment '+label);
     const cols=await p.locator('#cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
     assert.equal(cols,width<600?1:width<1100?2:3,'card columns '+label);
     await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();
+    assertHeaderStable(homeHeader,await headerGeometry(),'header stable on detail '+label);
+    assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none','no route animation '+label);
+    if((width===320||width===1280)&&dir==='rtl'){
+     const beforeDetailSwitch=await headerGeometry();await p.click('#language');await p.waitForFunction(()=>document.documentElement.dir==='ltr');
+     assertHeaderStable(beforeDetailSwitch,await headerGeometry(),'detail header stable in English '+label);
+     const beforeReturnSwitch=await headerGeometry();await p.click('#language');await p.waitForFunction(()=>document.documentElement.dir==='rtl');
+     assertHeaderStable(beforeReturnSwitch,await headerGeometry(),'detail header stable in Arabic '+label);
+    }
     await noOverflow('detail overflow '+label);
     const progress=await p.locator('.progress-panel').boundingBox(),phase=await p.locator('#detail-content article').first().boundingBox();
     if(width<900)assert.ok(progress.y<phase.y,'stacked detail '+label);
@@ -57,16 +87,24 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
     assert.ok(menu.x>=-1&&menu.x+menu.width<=width+1,'menu bounds '+label);
     await p.keyboard.press('Escape');
     await p.click('#edit-plan');await p.locator('#plan-form').waitFor();
+    assertHeaderStable(homeHeader,await headerGeometry(),'header stable in editor '+label);
     await p.click('#category-trigger');const categoryMenu=await p.locator('#category-menu').boundingBox();assert.ok(categoryMenu.x>=-1&&categoryMenu.x+categoryMenu.width<=width+1,'category menu bounds '+label);await p.keyboard.press('Escape');assert.equal(await p.locator('#category-select').getAttribute('open'),null,'category menu closes with Escape '+label);
     await noOverflow('editor overflow '+label);
     const formCols=await p.locator('#plan-form > .form-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
     assert.equal(formCols,width<600?1:2,'editor columns '+label);
     await p.click('#cancel-top');await p.locator('#detail-title').waitFor();
+    assertHeaderStable(homeHeader,await headerGeometry(),'header stable after editor cancel '+label);
     await p.click('#back');await p.locator('#home-title').waitFor();
+    assertHeaderStable(homeHeader,await headerGeometry(),'header stable after returning home '+label);
    }
   }
-  report('90 responsive home/detail/editor combinations, menus and grid breakpoints');
-  await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');report('reduced motion');
+  report('90 responsive home/detail/editor combinations, menus, grid breakpoints and header stability');
+  await p.locator('[data-plan="ai"]').click();await p.locator('#detail-title').waitFor();
+  assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');report('no route movement with normal motion preference');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await p.locator('#detail').evaluate(e=>getComputedStyle(e).animationName),'none');
+  assert.equal(await p.locator('#language').evaluate(e=>getComputedStyle(e).transitionProperty.includes('transform')),false);
+  report('reduced motion remains respected');
   const second=await context.newPage();await second.goto(url+'/#ai');await second.locator('[data-task]').first().waitFor();await p.locator('[data-task]').nth(1).check();await second.locator('#storage-warning').waitFor();await second.locator('[data-task]').nth(2).check();await p.reload();await p.locator('[data-task]').nth(1).waitFor();assert.equal(await p.locator('[data-task]').nth(1).isChecked(),true);assert.equal(await p.locator('[data-task]').nth(2).isChecked(),false);report('cross-tab stale writes blocked');
   assert.deepEqual(errors,[]);report('no page errors');await context.close();console.log('TOTAL '+count);
  }finally{await browser.close();server.close();}

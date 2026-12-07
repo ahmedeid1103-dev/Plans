@@ -223,25 +223,13 @@ main{padding-top:24px!important}
 /* Motion system — no dependencies, timers or delayed navigation. */
 :root{--motion-fast:120ms;--motion-view:180ms;--motion-ease:cubic-bezier(.2,.75,.25,1)}
 
-.view-enter{animation:plans-enter var(--motion-view) var(--motion-ease)}
 
-.view-return{animation:plans-return var(--motion-view) var(--motion-ease)}
 
-@keyframes plans-enter{from{opacity:.4;transform:translateY(6px)}
-to{opacity:1;transform:translateY(0)}}
-
-@keyframes plans-return{from{opacity:.5;transform:translateY(-4px)}
-to{opacity:1;transform:translateY(0)}}
-
-.btn,.back,.plan,.link,.reset{transition:transform var(--motion-fast) var(--motion-ease),background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn,.back,.plan,.link,.reset{transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease,opacity var(--motion-fast) ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
 .btn:hover{filter:none}
 
-.btn:active,.back:active,.link:active{transform:scale(.97)}
 
-.plan:active{transform:scale(.987)}
-
-.reset:active{transform:scale(.98)}
 
 .back{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:8px 12px;margin-inline-start:-12px;border:1px solid transparent;border-radius:8px;color:var(--ink);font-size:14px;font-weight:550;line-height:1.4}
 
@@ -253,9 +241,9 @@ html[dir="rtl"] .back-icon{transform:scaleX(-1)}
 
 .arrow svg{width:20px;height:20px}
 
-.task input{cursor:pointer;transition:transform var(--motion-fast) var(--motion-ease)}
+.task input{cursor:pointer}
 
-.task input:active{transform:scale(.88)}
+
 
 .progress-fill{width:100%;transform:scaleX(0);transform-origin:left center;transition:transform 240ms var(--motion-ease)}
 
@@ -326,9 +314,9 @@ html[dir="rtl"] .progress-fill{transform-origin:right center}
 
 .card-footer .arrow{width:26px;height:26px;color:var(--muted)}
 
-.card-footer .arrow svg{width:18px;height:18px;transition:transform var(--motion-fast) var(--motion-ease)}
+.card-footer .arrow svg{width:18px;height:18px}
 
-@media(hover:hover) and (pointer:fine){.plan:hover .arrow svg{transform:translateX(2px)}}
+
 
 @media(prefers-reduced-motion:reduce){.card-footer .arrow svg{transition:none!important}
 .plan:hover .arrow svg{transform:none!important}}
@@ -412,8 +400,8 @@ header .language{min-width:76px;justify-content:center}
 
 /* Approved header polish: fixed LTR positions and a seamless surface. */
 header{background:var(--bg);border-bottom:0;box-shadow:none}
-header .brand{color:var(--ink);text-decoration:none;min-height:44px;max-width:100%;border-radius:7px;cursor:pointer;transition:opacity var(--motion-fast) ease,transform var(--motion-fast) var(--motion-ease)}
-header .brand:active{transform:scale(.97)}
+header .brand{color:var(--ink);text-decoration:none;min-height:44px;max-width:100%;border-radius:7px;cursor:pointer;transition:opacity var(--motion-fast) ease}
+header .brand:active{transform:none}
 header .brand:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 header .header-actions .language{position:relative;font-size:13px;font-weight:600;min-width:64px;min-height:34px;height:34px;padding:5px 10px;line-height:1.35;background:var(--paper);border-radius:7px}
 /* Keep a 44px touch target without making the visible control larger. */
@@ -548,3 +536,29 @@ main.shell{padding-top:clamp(24px,4vw,48px)!important;padding-bottom:clamp(32px,
 .category-option[aria-checked="true"]{background:var(--soft);font-weight:650}
 .category-option-check{width:16px;height:16px;flex:none;color:var(--accent)}
 .category-option-check[hidden]{display:none}
+
+/* Stability contract: keep the shared header fixed when route height changes. */
+html{overflow-y:scroll}
+@supports (scrollbar-gutter:stable both-edges){
+  html{overflow-y:auto;scrollbar-gutter:stable both-edges}
+}
+header{flex:0 0 auto}
+header .logo,header .logo img{width:30px;height:30px;flex:0 0 30px}
+header .header-actions{flex:0 0 auto}
+header .header-actions .language{
+  inline-size:80px;
+  min-inline-size:80px;
+  flex:0 0 80px;
+  padding-inline:8px;
+  justify-content:center;
+  text-align:center;
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease;
+}
+.view-enter,.view-return{animation:none}
+.btn,.back,.plan,.link,.reset{
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease,opacity var(--motion-fast) ease;
+}
+.btn:active,.back:active,.plan:active,.link:active,.reset:active,.task input:active{transform:none}
+.task input{transition:none}
+.card-footer .arrow svg{transition:none}
+@media(hover:hover) and (pointer:fine){.plan:hover .arrow svg{transform:none}}
