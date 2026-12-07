@@ -14,6 +14,49 @@ const taskText=(p,ph,t,k)=>locale().task(p,ph,t,k);
 const ar = () => lang==='ar';
 const categoryText = value => ['Learning','Work','Personal'].includes(value)?tr(value):value;
 const categoryValue = value => ['Learning','Personal','Work'].find(c=>value.trim().toLowerCase()===c.toLowerCase()||value.trim()===window.PLAN_UI_AR[c])||value.trim();
+function syncCategoryDropdown(){
+ const value=$('plan-category').value||'Learning';
+ $('category-current').textContent=categoryText(value);
+ $('category-trigger').setAttribute('aria-expanded',String($('category-select').open));
+ document.querySelectorAll('.category-option').forEach(option=>{
+  const selected=option.dataset.category===value;
+  option.setAttribute('aria-checked',String(selected));
+  option.querySelector('.category-option-label').textContent=categoryText(option.dataset.category);
+  option.querySelector('.category-option-check').hidden=!selected;
+ });
+}
+function setupCategoryDropdown(){
+ const details=$('category-select'),trigger=$('category-trigger'),menu=$('category-menu');
+ details.addEventListener('toggle',syncCategoryDropdown);
+ trigger.addEventListener('keydown',event=>{
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   event.preventDefault();details.open=true;syncCategoryDropdown();
+   const selected=[...menu.querySelectorAll('.category-option')].find(option=>option.dataset.category===$('plan-category').value);
+   (selected||menu.querySelector('.category-option'))?.focus();
+  }else if(event.key==='Escape'&&details.open){
+   event.preventDefault();details.open=false;trigger.focus();
+  }
+ });
+ menu.addEventListener('click',event=>{
+  const option=event.target.closest('.category-option');if(!option)return;
+  $('plan-category').value=option.dataset.category;
+  syncCategoryDropdown();details.open=false;trigger.focus();
+  $('plan-category').dispatchEvent(new Event('input',{bubbles:true}));
+ });
+ menu.addEventListener('keydown',event=>{
+  const current=event.target.closest('.category-option');if(!current)return;
+  const options=[...menu.querySelectorAll('.category-option')],index=options.indexOf(current);
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   event.preventDefault();options[(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length].focus();
+  }else if(event.key==='Home'||event.key==='End'){
+   event.preventDefault();options[event.key==='Home'?0:options.length-1].focus();
+  }else if(event.key==='Escape'){
+   event.preventDefault();details.open=false;trigger.focus();
+  }
+ });
+ details.addEventListener('focusout',event=>{if(!details.contains(event.relatedTarget))details.open=false;});
+ document.addEventListener('click',event=>{if(details.open&&!details.contains(event.target))details.open=false;});
+}
 const formatDuration = p => p.duration ? planText(p,'duration') : ar()? `${p.phases.length} مراحل`:`${p.phases.length} phases`;
 const ask = message => window.confirm(tr(message));
 const textSource=new WeakMap(), attrSource=new WeakMap();
@@ -33,7 +76,7 @@ function translateUI(root){
     }
   });
 }
-function applyLanguage(){document.documentElement.lang=lang;document.documentElement.dir=ar()?'rtl':'ltr';$('language-label').textContent=ar()?'English':'العربية';$('language').lang=ar()?'en':'ar';$('language').setAttribute('aria-label',ar()?'التبديل إلى الإنجليزية':'Switch to Arabic');translateUI(document.body);document.querySelectorAll('#plan-category option').forEach(o=>o.label=categoryText(o.value));}
+function applyLanguage(){document.documentElement.lang=lang;document.documentElement.dir=ar()?'rtl':'ltr';$('language-label').textContent=ar()?'English':'العربية';$('language').lang=ar()?'en':'ar';$('language').setAttribute('aria-label',ar()?'التبديل إلى الإنجليزية':'Switch to Arabic');translateUI(document.body);syncCategoryDropdown();}
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const icons = Object.freeze({
@@ -82,7 +125,7 @@ function show(id){
   $(id).classList.add(id==='home'||previous==='editor'?'view-return':'view-enter');
 }
 function updateProgress(p){$('pct').textContent=pct(p)+'%';$('fill').style.transform='scaleX('+pct(p)/100+')';$('track').setAttribute('aria-valuenow',pct(p));$('progress-text').textContent=ar()?`تم إنجاز ${doneCount(p)} من ${taskCount(p)} ${tr(p.unit)}`:`${doneCount(p)} of ${taskCount(p)} ${p.unit} completed`;$('storage-note').textContent=tr(storageOK?'Progress is saved on this device.':'Changes are available for this session only.');}
-function openEditor(p){returnFocus=p?{detail:p.id}:{control:'new-plan'};editing=p||null;returnHash=location.hash;draftDirty=false;$('editor-title').textContent=tr(p?'Edit plan':'New plan');$('plan-title').value=p?.title||'';$('plan-category').value=p?.category||'Learning';$('plan-description').value=p?.description||'';$('plan-intro').value=p?.intro||'';$('plan-duration').value=p?.duration||'';$('plan-link').value=p?.link||'';$('phase-list').replaceChildren();$('form-error').textContent='';if(p)p.phases.forEach(addPhase);else addPhase();show('editor');$('editor-title').focus();window.scrollTo(0,0);}
+function openEditor(p){returnFocus=p?{detail:p.id}:{control:'new-plan'};editing=p||null;returnHash=location.hash;draftDirty=false;$('editor-title').textContent=tr(p?'Edit plan':'New plan');$('plan-title').value=p?.title||'';$('plan-category').value=p?.category||'Learning';syncCategoryDropdown();$('plan-description').value=p?.description||'';$('plan-intro').value=p?.intro||'';$('plan-duration').value=p?.duration||'';$('plan-link').value=p?.link||'';$('phase-list').replaceChildren();$('form-error').textContent='';if(p)p.phases.forEach(addPhase);else addPhase();show('editor');$('editor-title').focus();window.scrollTo(0,0);}
 function closeEditor(){if(draftDirty&&!ask('Discard unsaved changes?'))return;draftDirty=false;editing=null;if(location.hash!==returnHash){location.hash=returnHash;}else route();}
 $('plan-form').oninput=()=>{draftDirty=true;};$('add-phase').onclick=()=>{addPhase();draftDirty=true;$('phase-list').lastElementChild.querySelector('input').focus();};$('cancel').onclick=closeEditor;$('cancel-top').onclick=closeEditor;
 $('plan-form').onsubmit=e=>{e.preventDefault();const p={id:editing?.id||uid(),title:$('plan-title').value,category:categoryValue($('plan-category').value),description:$('plan-description').value,intro:$('plan-intro').value,duration:$('plan-duration').value,link:$('plan-link').value,unit:editing?.unit||'tasks',phases:[...$('phase-list').children].map(ph=>({id:ph.dataset.id,title:ph.querySelector('.phase-title').value,time:ph.querySelector('.phase-time').value,practice:ph.querySelector('.phase-practice').value,tasks:[...ph.querySelector('.task-list').children].map(t=>({id:t.dataset.id,title:t.querySelector('.task-title').value,description:t.querySelector('.task-description').value,done:t.dataset.done==='true'}))}))};try{const next=editing?plans.map(x=>x.id===p.id?p:x):[...plans,p];plans=validate(next);savedNotice('Plan saved.');draftDirty=false;editing=null;if(location.hash==='#'+p.id)route();else location.hash=p.id;}catch(err){$('form-error').textContent=tr(err.message);}};
@@ -98,4 +141,4 @@ $('home-link').onclick=event=>{
 };
 $('back').onclick=()=>{returnFocus={plan:location.hash.slice(1)};location.hash='';};$('new-plan').onclick=()=>openEditor();$('search').oninput=renderCards;$('category-filter').onchange=renderCards;
 $('language').onclick=()=>{lang=ar()?'en':'ar';try{localStorage.setItem(LANG_KEY,lang);}catch{}applyLanguage();renderStorage();$('status').textContent=unsaved?tr('Changes are available for this session only.'):'';if(!$('editor').classList.contains('hidden')){$('editor-title').textContent=tr(editing?'Edit plan':'New plan');$('form-error').textContent='';}else{route({preserveFocus:true});$('language').focus({preventScroll:true});}};
-window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});applyLanguage();plans=load();if(snapshot.state==='ready')save();route();
+window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();
