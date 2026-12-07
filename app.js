@@ -157,23 +157,60 @@ languageSwitch.addEventListener('keydown',event=>{
   if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
   event.preventDefault();chooseLanguage(event.key==='ArrowLeft'?'en':'ar');
 });
+const languageThumb=languageSwitch.querySelector('.language-thumb');
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+function clearLanguageSwipe(){
+  languageSwipe=null;
+  languageSwitch.classList.remove('is-dragging');
+  languageThumb.style.removeProperty('--language-drag-x');
+}
 languageSwitch.addEventListener('pointerdown',event=>{
-  if(!event.isPrimary||event.button!==0)return;
+  if(!event.isPrimary||event.button!==0||languageSwipe)return;
   lastLanguageSwipe=0;
-  languageSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+  languageSwipe={id:event.pointerId,x:event.clientX,y:event.clientY,t:event.timeStamp,lastX:event.clientX,lastT:event.timeStamp,velocity:0,axis:null};
 });
 languageSwitch.addEventListener('pointermove',event=>{
-  if(languageSwipe?.id!==event.pointerId)return;
-  const dx=Math.abs(event.clientX-languageSwipe.x),dy=Math.abs(event.clientY-languageSwipe.y);
-  if(dx>=12&&dx>dy*1.4&&!languageSwitch.hasPointerCapture(event.pointerId))languageSwitch.setPointerCapture(event.pointerId);
+  const g=languageSwipe;
+  if(g?.id!==event.pointerId)return;
+  const dx=event.clientX-g.x,dy=event.clientY-g.y;
+  if(!g.axis){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+    if(Math.abs(dy)>Math.abs(dx)*1.25){g.axis='vertical';return;}
+    if(Math.abs(dx)<=Math.abs(dy)*1.25)return;
+    g.axis='horizontal';
+    const transform=getComputedStyle(languageThumb).transform;
+    g.start=transform==='none'?0:new DOMMatrixReadOnly(transform).m41;
+    g.travel=languageSwitch.querySelector('[data-language=en]').offsetWidth-3;
+    languageSwitch.setPointerCapture(event.pointerId);
+    languageSwitch.classList.add('is-dragging');
+  }
+  if(g.axis!=='horizontal')return;
+  const dt=event.timeStamp-g.lastT;
+  if(dt>0&&event.clientX!==g.lastX){
+    g.velocity=(event.clientX-g.lastX)/dt;
+    g.lastT=event.timeStamp;
+  }
+  g.lastX=event.clientX;
+  languageThumb.style.setProperty('--language-drag-x',clamp(g.start+dx,0,g.travel)+'px');
 });
 languageSwitch.addEventListener('pointerup',event=>{
-  if(languageSwipe?.id!==event.pointerId)return;
-  const dx=event.clientX-languageSwipe.x,dy=event.clientY-languageSwipe.y;
-  languageSwipe=null;
-  if(Math.abs(dx)<20||Math.abs(dx)<=Math.abs(dy)*1.4)return;
-  lastLanguageSwipe=performance.now();
-  chooseLanguage(dx<0?'en':'ar');
+  const g=languageSwipe;
+  if(g?.id!==event.pointerId)return;
+  if(g.axis)lastLanguageSwipe=performance.now();
+  if(g.axis==='horizontal'){
+    const dx=event.clientX-g.x;
+    const position=clamp(g.start+dx,0,g.travel);
+    const quick=event.timeStamp-g.t<220&&event.timeStamp-g.lastT<90
+      &&Math.abs(dx)>=10&&Math.abs(g.velocity)>=.35&&Math.sign(dx)===Math.sign(g.velocity);
+    const projected=position+(quick?clamp(g.velocity*70,-g.travel*.38,g.travel*.38):0);
+    // Short/reversed movements settle back unless the thumb crossed halfway.
+    chooseLanguage(projected>=g.travel/2?'ar':'en');
+  }
+  clearLanguageSwipe();
 });
-languageSwitch.addEventListener('pointercancel',event=>{if(languageSwipe?.id===event.pointerId)languageSwipe=null;});
+languageSwitch.addEventListener('pointercancel',event=>{if(languageSwipe?.id===event.pointerId)clearLanguageSwipe();});
+languageSwitch.addEventListener('lostpointercapture',event=>{
+  if(event.target===languageSwitch&&languageSwipe?.id===event.pointerId)clearLanguageSwipe();
+});
+window.addEventListener('blur',clearLanguageSwipe);
 window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();
