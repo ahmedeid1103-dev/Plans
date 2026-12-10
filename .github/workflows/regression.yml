@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - name: JavaScript syntax
         run: |
-          for f in app.js model.js locale.js views.js i18n.js data.js; do node --check "$f" || exit 1; done
+          for f in app.js model.js locale.js views.js i18n.js data.js nextjs-plan.js; do node --check "$f" || exit 1; done
       - name: Model regression tests
         run: node --test tests/model.test.cjs
       - name: Install browser test tools
