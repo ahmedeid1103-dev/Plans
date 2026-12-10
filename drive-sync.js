@@ -25,6 +25,7 @@ async function sync({force=false}={}){
  if(!accessToken)throw new Error('Connect Google Drive first.');
  const found=await findFile();fileId=found?.id||null;
  if(!found){const created=await writeFile(null,currentData());fileId=created.id;fileVersion=String(created.version||'');localStorage.setItem(VERSION,fileVersion);status('Synced to Google Drive','ok');return;}
+ fileVersion=String(found.version||'');
  const seen=localStorage.getItem(VERSION);
  if(!force&&seen&&String(found.version)!==seen){status('A newer cloud copy exists. Choose which copy to keep.','conflict');$('drive-conflict-actions')?.classList.remove('hidden');return;}
  if(!seen){
