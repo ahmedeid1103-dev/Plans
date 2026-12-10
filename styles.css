@@ -576,3 +576,13 @@ header .header-actions .language{
 @media(hover:none) and (pointer:coarse){.language-switch button:focus-visible{outline:none}}
 @media(forced-colors:active){.language-switch button:focus-visible{outline:2px solid CanvasText;outline-offset:-5px}}
 @media(prefers-reduced-motion:reduce){.language-thumb{transition:none}}
+
+
+/* Apply the saved locale before the app bundle runs; never flash the English shell. */
+html[data-language-pending="true"] body{visibility:hidden}
+
+/* Place the saved Arabic indicator immediately, without an initial EN-to-AR slide. */
+html[data-initial-language="ar"] #language .language-thumb{
+  transform:translateX(37px);
+  transition:none;
+}
