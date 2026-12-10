@@ -99,7 +99,7 @@ function renderStorage(){
  $('storage-reload').textContent=tr('Reload saved plans');$('storage-reload').classList.toggle('hidden',snapshot.state==='unavailable');
 }
 function load(){snapshot=loadModel(storageObject(),window.PLAN_SEEDS);renderStorage();return snapshot.plans;}
-function save(){snapshot=persist(storageObject(),plans,snapshot);unsaved=snapshot.state!=='ready';renderStorage();return !unsaved;}
+function save(){snapshot=persist(storageObject(),plans,snapshot);unsaved=snapshot.state!=='ready';renderStorage();if(!unsaved)window.PlansDriveSync?.onLocalSave();return !unsaved;}
 function savedNotice(message){notify(save()?message:'Changes are available for this session only.');}
 $('storage-retry').onclick=()=>{savedNotice('Plan saved.');if(activeView==='detail'){const p=plans.find(x=>x.id===location.hash.slice(1));if(p)updateProgress(p);}};
 $('storage-reload').onclick=()=>{if((unsaved||draftDirty)&&!ask('Discard unsaved changes?'))return;unsaved=false;draftDirty=false;location.reload();};
