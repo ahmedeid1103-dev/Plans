@@ -88,9 +88,7 @@ window.PLAN_UI_AR = {
   "tasks": "مهام",
   "Sample": "نموذج",
   "(copy)": "(نسخة)",
-  "Language": "اللغة"
-};
-window.PLAN_SEED_AR = {
+  "Language": "اللغة",
   "Connect Google Drive": "ربط Google Drive",
   "Google Drive connected": "تم ربط Google Drive",
   "Not connected": "غير متصل",
@@ -113,6 +111,8 @@ window.PLAN_SEED_AR = {
   "A newer cloud copy exists. Choose which copy to keep.": "توجد نسخة أحدث على السحابة. اختر النسخة التي تريد الاحتفاظ بها.",
   "Cloud copy not found.": "لم يتم العثور على نسخة سحابية.",
   "The cloud copy has an unsupported format.": "تنسيق النسخة السحابية غير مدعوم.",
+};
+window.PLAN_SEED_AR = {
 
   "AI Learning Roadmap": "خطة تعلم الذكاء الاصطناعي",
   "From AI fundamentals to building intelligent software and agentic systems.": "من أساسيات الذكاء الاصطناعي إلى بناء البرمجيات الذكية والأنظمة الوكيلة.",
