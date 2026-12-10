@@ -185,7 +185,7 @@ languageSwitch.addEventListener('pointermove',event=>{
     g.axis='horizontal';
     const transform=getComputedStyle(languageThumb).transform;
     g.start=transform==='none'?0:new DOMMatrixReadOnly(transform).m41;
-    g.travel=languageSwitch.querySelector('[data-language=en]').offsetWidth-3;
+    g.travel=languageSwitch.querySelector('[data-language=en]').offsetWidth;
     languageSwitch.setPointerCapture(event.pointerId);
     languageSwitch.classList.add('is-dragging');
   }
@@ -218,4 +218,4 @@ languageSwitch.addEventListener('lostpointercapture',event=>{
   if(event.target===languageSwitch&&languageSwipe?.id===event.pointerId)clearLanguageSwipe();
 });
 window.addEventListener('blur',clearLanguageSwipe);
-window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();
+window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();document.documentElement.removeAttribute('data-language-pending');document.documentElement.removeAttribute('data-initial-language');

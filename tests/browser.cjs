@@ -10,6 +10,41 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  let count=0;const report=name=>{count++;console.log('PASS '+name);};
  try{
+  const startupContext=await browser.newContext({viewport:{width:320,height:812}});
+  try{
+   const startup=await startupContext.newPage();
+   await startup.addInitScript(()=>localStorage.setItem('plans-language-v1','ar'));
+   let beforeApp;
+   await startup.route('**/app.js',async route=>{
+    beforeApp=await startup.evaluate(()=>{
+     const root=document.documentElement,control=document.querySelector('#language');
+     const thumb=control.querySelector('.language-thumb').getBoundingClientRect();
+     const arabic=control.querySelector('[data-language="ar"]').getBoundingClientRect();
+     const bounds=control.getBoundingClientRect();
+     return {lang:root.lang,dir:root.dir,pending:root.dataset.languagePending,initial:root.dataset.initialLanguage,visibility:getComputedStyle(document.body).visibility,thumbCenter:thumb.x+thumb.width/2,arabicCenter:arabic.x+arabic.width/2,controlX:bounds.x,controlRight:bounds.right,controlWidth:bounds.width,viewportWidth:innerWidth};
+    });
+    await route.continue();
+   });
+   await startup.goto(url);
+   await startup.locator('[data-plan="ai"]').waitFor();
+   assert.equal(beforeApp.lang,'ar','saved Arabic is applied in the head before app.js');
+   assert.equal(beforeApp.dir,'rtl');
+   assert.equal(beforeApp.pending,'true','the untranslated shell remains hidden during initialization');
+   assert.equal(beforeApp.initial,'ar');
+   assert.equal(beforeApp.visibility,'hidden','English HTML cannot flash before Arabic rendering');
+   assert.equal(beforeApp.controlWidth,80,'language switch retains its fixed width');
+   assert.ok(beforeApp.controlX>=0&&beforeApp.controlRight<=beforeApp.viewportWidth,'language switch fits the 320px viewport');
+   assert.ok(Math.abs(beforeApp.thumbCenter-beforeApp.arabicCenter)<1,'Arabic indicator is aligned before app.js without animation');
+   assert.equal(await startup.locator('html').getAttribute('lang'),'ar');
+   assert.equal(await startup.locator('html').getAttribute('dir'),'rtl');
+   assert.equal(await startup.locator('#language [data-language="ar"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await startup.locator('html').getAttribute('data-language-pending'),null,'app is revealed after Arabic content is rendered');
+   assert.equal(await startup.locator('body').evaluate(e=>getComputedStyle(e).visibility),'visible');
+   await startup.reload();
+   assert.equal(await startup.locator('html').getAttribute('lang'),'ar');
+   assert.equal(await startup.locator('#language [data-language="ar"]').getAttribute('aria-pressed'),'true');
+   report('Arabic first paint, no English flash, instant indicator alignment and refresh persistence at 320px');
+  }finally{await startupContext.close();}
   const context=await browser.newContext({viewport:{width:375,height:812},reducedMotion:'no-preference'});
   const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
   const headerGeometry=async()=>p.evaluate(()=>{
@@ -21,6 +56,19 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
     for(let i=0;i<4;i++)assert.ok(Math.abs(before[key][i]-after[key][i])<.51, label+' '+key+'['+i+'] moved '+before[key][i]+' -> '+after[key][i]);
    }
    assert.equal(after.gutter,'stable both-edges',label+' scrollbar gutter');
+  };
+  const assertLanguageSwitchFits=async(page,label)=>{
+   await page.waitForFunction(()=>{
+    const control=document.querySelector('#language'),thumb=control.querySelector('.language-thumb').getBoundingClientRect(),active=control.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+    return Math.abs((thumb.left+thumb.right)/2-(active.left+active.right)/2)<.75;
+   });
+   const box=await page.locator('#language').evaluate(el=>{
+    const c=el.getBoundingClientRect(),t=el.querySelector('.language-thumb').getBoundingClientRect();
+    return {left:c.left,right:c.right,width:c.width,thumbLeft:t.left,thumbRight:t.right};
+   });
+   assert.equal(box.width,80,label+' fixed language-switch width');
+   assert.ok(box.left>=-1&&box.right<=await page.evaluate(()=>innerWidth)+1,label+' language switch fits viewport');
+   assert.ok(box.thumbLeft>=box.left&&box.thumbRight<=box.right,label+' language indicator stays inside its control');
   };
   await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();assert.equal(await p.locator('.plan').count(),2);
   const faviconHref=await p.locator('link[rel="icon"]').getAttribute('href');assert.equal(faviconHref,'assets/plans-favicon.svg');
@@ -36,7 +84,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
-  assertHeaderStable(headerBeforeLanguage,await headerGeometry(),'header stable after language switch');
+  assertHeaderStable(headerBeforeLanguage,await headerGeometry(),'header stable after language switch');await assertLanguageSwitchFits(p,'initial Arabic switch');
   const transitions=await p.evaluate(()=>['.brand','#language','.plan','.back'].map(s=>({selector:s,property:getComputedStyle(document.querySelector(s)).transitionProperty})));
   for(const item of transitions)assert.ok(!item.property.split(',').map(v=>v.trim()).includes('transform'),item.selector+' must not animate transform');
   report('fixed LTR header, fixed-width language switch, no transform transitions');
@@ -75,15 +123,15 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
    assert.ok(await noFocusMark(phone.locator('[data-language=ar]')));
    const thumb=phone.locator('.language-thumb');
    const thumbX=()=>thumb.evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
-   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===37);
+   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===40);
    // Start an actual touch drag but stop before release; no language change yet.
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+23,y}]});
    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+7,y}]});
    await phone.waitForFunction(()=>document.querySelector('#language').classList.contains('is-dragging'));
    assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
-   const inBetween=await thumbX();assert.ok(inBetween>0&&inBetween<37);
+   const inBetween=await thumbX();assert.ok(inBetween>0&&inBetween<40);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
-   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===37);
+   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===40);
    assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
    // Mostly vertical scrolling must not select a language.
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+23,y}]});
@@ -92,7 +140,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
    assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
    assert.equal(await phone.locator('.language-thumb').evaluate(e=>getComputedStyle(e).transitionProperty),'transform');
    assert.notEqual(await phone.locator('.language-thumb').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
-   await phone.reload();assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
+   await phone.reload();assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');await assertLanguageSwitchFits(phone,'touch language switch');
   }finally{await touchContext.close();}
   report('touch drag tracks the finger, settles on cancellation, ignores vertical scroll, and saves language');
 
@@ -125,6 +173,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
      const beforeSwitch=await headerGeometry();await p.click('#language [aria-pressed="false"]');assertHeaderStable(beforeSwitch,await headerGeometry(),'header stable while switching to '+dir+' at '+width);
     }
     const label=width+' '+dir;
+    await assertLanguageSwitchFits(p,'language switch '+label);
     const homeHeader=await headerGeometry();
     await noOverflow('home overflow '+label);
     const heading=await p.locator('#home-title').boundingBox(),action=await p.locator('#new-plan').boundingBox();

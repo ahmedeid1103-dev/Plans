@@ -567,8 +567,8 @@ header .header-actions .language{
 /* Compact, fixed LTR language control: move only the selected indicator. */
 .language-switch{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:80px;height:44px;direction:ltr;touch-action:pan-y;user-select:none}
 .language-switch::before{content:'';position:absolute;inset:5px 0;background:#edf0ee;border:1px solid var(--line);border-radius:8px;z-index:-2;pointer-events:none}
-.language-thumb{position:absolute;inset:8px auto 8px 3px;width:37px;background:var(--paper);border:1px solid var(--line);border-radius:6px;z-index:-1;pointer-events:none;transform:translateX(0);transition:transform 220ms cubic-bezier(.2,.7,.25,1)}
-.language-switch[data-active="ar"] .language-thumb{transform:translateX(37px)}
+.language-thumb{position:absolute;inset:8px auto 8px 1.5px;width:37px;background:var(--paper);border:1px solid var(--line);border-radius:6px;z-index:-1;pointer-events:none;transform:translateX(0);transition:transform 220ms cubic-bezier(.2,.7,.25,1)}
+.language-switch[data-active="ar"] .language-thumb{transform:translateX(40px)}
 .language-switch.is-dragging .language-thumb{transform:translateX(var(--language-drag-x,0px));transition:none}
 .language-switch button{appearance:none;position:relative;display:grid;place-items:center;width:100%;height:100%;padding:0;background:transparent;border:0;border-radius:7px;color:var(--muted);font:650 13px/1 system-ui,sans-serif;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .language-switch button[aria-pressed="true"]{color:var(--ink)}
@@ -576,3 +576,13 @@ header .header-actions .language{
 @media(hover:none) and (pointer:coarse){.language-switch button:focus-visible{outline:none}}
 @media(forced-colors:active){.language-switch button:focus-visible{outline:2px solid CanvasText;outline-offset:-5px}}
 @media(prefers-reduced-motion:reduce){.language-thumb{transition:none}}
+
+
+/* Apply the saved locale before the app bundle runs; never flash the English shell. */
+html[data-language-pending="true"] body{visibility:hidden}
+
+/* Place the saved Arabic indicator immediately, without an initial EN-to-AR slide. */
+html[data-initial-language="ar"] #language .language-thumb{
+  transform:translateX(40px);
+  transition:none;
+}
