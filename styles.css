@@ -593,7 +593,9 @@ html[data-initial-language="ar"] #language .language-thumb{
 .drive-icon-button{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 .drive-icon-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .drive-icon-button:hover{background:var(--bg)}
-.drive-menu{position:absolute;z-index:20;top:calc(100% + 10px);inset-inline-end:0;width:min(290px,calc(100vw - 36px));padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px #2023291c;display:grid;gap:9px}
+.drive-icon-button{background:var(--paper);padding:10px}
+.drive-icon-button .drive-brand-mark{display:block;width:25px;height:22px;stroke:none}
+.drive-menu{position:fixed;z-index:1000;top:82px;right:max(16px,calc((100vw - 1120px)/2 + 28px));left:auto;width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 100px);overflow-y:auto;padding:18px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px #20232926;display:grid;gap:11px}
 .drive-menu strong{font-size:14px}
 .drive-menu p{font-size:12px;color:var(--muted)}
 .drive-menu .btn{width:100%;justify-content:center}
