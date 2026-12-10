@@ -185,7 +185,7 @@ languageSwitch.addEventListener('pointermove',event=>{
     g.axis='horizontal';
     const transform=getComputedStyle(languageThumb).transform;
     g.start=transform==='none'?0:new DOMMatrixReadOnly(transform).m41;
-    g.travel=languageSwitch.querySelector('[data-language=en]').offsetWidth-3;
+    g.travel=languageSwitch.querySelector('[data-language=en]').offsetWidth;
     languageSwitch.setPointerCapture(event.pointerId);
     languageSwitch.classList.add('is-dragging');
   }
