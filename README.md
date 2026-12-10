@@ -9,7 +9,7 @@ A lightweight bilingual planning workspace for organizing learning roadmaps, wor
 ## Features
 
 - Switch between English and Arabic with native LTR/RTL layout.
-- Start with the AI learning roadmap as the only bundled plan. Add other plans as needed.
+- Includes the AI learning roadmap and a 14-week Next.js mastery roadmap built around TWF. New bundled roadmaps are added to existing saved data without overwriting user progress.
 - Create, edit, duplicate, and delete plans.
 - Organize plans into phases and actionable tasks.
 - Track progress at plan and task level.
@@ -40,7 +40,7 @@ No environment variables or build command are required.
 
 ## Data and privacy
 
-Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. Storage schema v2 removes only untouched former sample plans; edited samples, AI progress and user-created plans remain. Writes check the previously loaded snapshot to avoid silently overwriting newer tab data. Preview and production origins have separate browser storage. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
+Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. Storage schema v3 adds the Next.js/TWF roadmap once to existing saved data while preserving AI progress and user-created plans. Deleted plans remain deleted after migration. Writes check the previously loaded snapshot to avoid silently overwriting newer tab data. Preview and production origins have separate browser storage. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
 
 ## Bilingual behavior
 
