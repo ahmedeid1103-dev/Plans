@@ -13,18 +13,23 @@ const KEY='plans-app-v1';
 const LEGACY=[{id:'work',category:'Work',title:'Project Launch Plan',description:'A practical checklist to take a software project from idea to release.',duration:'3 phases',unit:'tasks',icon:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/>',intro:'An example work plan. Define the scope, build a reliable first version, and launch when it is ready.',phases:[{title:'Define',time:'Phase 1',tasks:[['Set project goals','Define the problem and success criteria.'],['Prioritize requirements','Choose the minimum viable scope.']]},{title:'Build',time:'Phase 2',tasks:[['Create a prototype','Validate the main experience.'],['Implement and test','Review code and verify key workflows.']]},{title:'Launch',time:'Phase 3',tasks:[['Prepare deployment','Check environment and release readiness.'],['Review feedback','Record improvements for the next iteration.']]}]},
 {id:'personal',category:'Personal',title:'Personal Growth Plan',description:'Build better habits and make consistent progress toward personal goals.',duration:'4 weeks',unit:'tasks',icon:'<path d="M12 21v-9M12 17c-6 0-8-4-8-9 5 0 8 3 8 7M12 12c0-5 3-8 8-9 0 6-3 9-8 9"/>',intro:'An example personal plan focused on simple habits and realistic progress.',phases:[{title:'Set a direction',time:'Week 1',tasks:[['Choose one goal','Make it specific and achievable.'],['Create a daily routine','Reserve a small amount of time every day.']]},{title:'Build consistency',time:'Weeks 2–3',tasks:[['Track daily habits','Record your progress regularly.'],['Review each week','Adjust the routine when necessary.']]},{title:'Reflect',time:'Week 4',tasks:[['Evaluate your progress','Identify what worked and what did not.'],['Plan the next month','Choose your next achievable milestone.']]}]}];
 function seedPlans(seeds){
- return validate(seeds.map(p=>({...p,phases:p.phases.map((ph,i)=>({...ph,id:p.id+'-phase-'+i,tasks:ph.tasks.map((t,j)=>({id:p.id+'-task-'+i+'-'+j,title:t[0],description:t[1],done:false}))}))})));
+ return validate(seeds.map(p=>({...p,phases:p.phases.map((ph,i)=>({...ph,id:p.id+'-phase-'+i,tasks:ph.tasks.map((t,j)=>{const source=Array.isArray(t)?{title:t[0],description:t[1]}:t;return {id:p.id+'-task-'+i+'-'+j,title:source.title,description:source.description??'',resourceUrl:source.resourceUrl??'',done:false};})}))})));
 }
 const baseline=seedPlans(LEGACY);
-function migrate(payload){
- if(!payload||![1,2].includes(payload.version))throw Error('Unsupported storage version.');
- const plans=validate(payload.plans);
- return payload.version===2?plans:plans.filter(p=>!baseline.some(old=>old.id===p.id&&JSON.stringify(old)===JSON.stringify(p)));
+function migrate(payload,seeds){
+ if(!payload||![1,2,3].includes(payload.version))throw Error('Unsupported storage version.');
+ let plans=validate(payload.plans);
+ if(payload.version===1)plans=plans.filter(p=>!baseline.some(old=>old.id===p.id&&JSON.stringify(old)===JSON.stringify(p)));
+ if(payload.version<3&&Array.isArray(seeds)){
+  const additions=seedPlans(seeds).filter(p=>p.id==='nextjs-twf'&&!plans.some(existing=>existing.id===p.id));
+  if(additions.length)plans=validate([...plans,...additions]);
+ }
+ return plans;
 }
 function load(storage,seeds){
  const initial=seedPlans(seeds);let raw;
  try{raw=storage.getItem(KEY);}catch{return {plans:initial,raw:undefined,state:'unavailable'};}
- if(raw!==null){try{return {plans:migrate(JSON.parse(raw)),raw,state:'ready'};}catch{return {plans:initial,raw,state:'invalid'};}}
+ if(raw!==null){try{return {plans:migrate(JSON.parse(raw),seeds),raw,state:'ready'};}catch{return {plans:initial,raw,state:'invalid'};}}
  try{const old=JSON.parse(storage.getItem('plans-preview-v1')||'{}');initial.forEach(p=>p.phases.forEach((ph,i)=>ph.tasks.forEach((task,j)=>task.done=old[p.id+'-'+i+'-'+j]===true)));}catch{}
  return {plans:initial,raw:null,state:'ready'};
 }
@@ -33,7 +38,7 @@ function persist(storage,plans,snapshot){
  try{
  const current=storage.getItem(KEY);
  if(snapshot.raw===undefined?current!==null:current!==snapshot.raw)return {...snapshot,state:'conflict'};
- const next=JSON.stringify({version:2,plans:validate(plans)});
+ const next=JSON.stringify({version:3,plans:validate(plans)});
  if(current!==next)storage.setItem(KEY,next);
  return {raw:next,state:'ready'};
  }catch{return {...snapshot,state:'unavailable'};}
