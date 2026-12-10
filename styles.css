@@ -583,6 +583,6 @@ html[data-language-pending="true"] body{visibility:hidden}
 
 /* Place the saved Arabic indicator immediately, without an initial EN-to-AR slide. */
 html[data-initial-language="ar"] #language .language-thumb{
-  transform:translateX(37px);
+  transform:translateX(40px);
   transition:none;
 }
