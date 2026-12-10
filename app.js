@@ -218,4 +218,4 @@ languageSwitch.addEventListener('lostpointercapture',event=>{
   if(event.target===languageSwitch&&languageSwipe?.id===event.pointerId)clearLanguageSwipe();
 });
 window.addEventListener('blur',clearLanguageSwipe);
-window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();
+window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();document.documentElement.removeAttribute('data-language-pending');document.documentElement.removeAttribute('data-initial-language');
