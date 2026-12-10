@@ -123,15 +123,15 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
    assert.ok(await noFocusMark(phone.locator('[data-language=ar]')));
    const thumb=phone.locator('.language-thumb');
    const thumbX=()=>thumb.evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
-   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===37);
+   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===40);
    // Start an actual touch drag but stop before release; no language change yet.
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+23,y}]});
    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+7,y}]});
    await phone.waitForFunction(()=>document.querySelector('#language').classList.contains('is-dragging'));
    assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
-   const inBetween=await thumbX();assert.ok(inBetween>0&&inBetween<37);
+   const inBetween=await thumbX();assert.ok(inBetween>0&&inBetween<40);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
-   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===37);
+   await phone.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.language-thumb')).transform).m41===40);
    assert.equal(await phoneSwitch.getAttribute('data-active'),'ar');
    // Mostly vertical scrolling must not select a language.
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+23,y}]});
