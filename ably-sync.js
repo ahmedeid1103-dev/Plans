@@ -1,5 +1,4 @@
 (()=>{'use strict';
-const CHANNEL='plans:sync';
 const $=id=>document.getElementById(id);
 let client=null,channel=null,connecting=false,enabled=false,generation=0,retryTimer=null,sdkPromise=null;
 const translate=message=>window.PlansDriveView?.translate(message)||message;
@@ -16,6 +15,15 @@ function hide(){
  el.classList.add('hidden');
  el.textContent='';
  delete el.dataset.state;
+}
+async function requestRealtimeAuth(){
+ const response=await fetch('/api/ably-token',{
+  method:'POST',credentials:'same-origin',cache:'no-store'
+ });
+ if(!response.ok)throw new Error('Ably authentication failed ('+response.status+').');
+ const result=await response.json();
+ if(typeof result.token!=='string'||!/^plans:[a-f0-9]{64}$/.test(result.channel||''))throw new Error('Invalid realtime authorization response.');
+ return result;
 }
 function loadSdk(){
  if(window.AblyPubSub?.createClient)return Promise.resolve(true);
@@ -60,14 +68,18 @@ async function connect(){
  try{
   if(!await loadSdk())throw new Error('Ably browser SDK could not be loaded.');
   if(!enabled||attempt!==generation)return;
+  const initialAuth=await requestRealtimeAuth();
+  if(!enabled||attempt!==generation)return;
+  const channelName=initialAuth.channel;
+  let initialToken=initialAuth.token;
   instance=window.AblyPubSub.createClient({
    authCallback:async(_tokenParams,callback)=>{
     try{
-     const response=await fetch('/api/ably-token',{
-      method:'POST',credentials:'same-origin',cache:'no-store'
-     });
-     if(!response.ok)throw new Error('Ably authentication failed ('+response.status+').');
-     callback(null,await response.text());
+     let auth;
+     if(initialToken){auth={token:initialToken,channel:channelName};initialToken=null;}
+     else auth=await requestRealtimeAuth();
+     if(auth.channel!==channelName)throw new Error('The connected Google Drive account changed.');
+     callback(null,auth.token);
     }catch(error){callback(error,null);}
    },
    autoConnect:true,
@@ -78,7 +90,7 @@ async function connect(){
   });
   client=instance;
   instance.connection.on(change=>connectionChanged(change,attempt));
-  const nextChannel=instance.channels.get(CHANNEL);
+  const nextChannel=instance.channels.get(channelName);
   channel=nextChannel;
   await nextChannel.subscribe(message=>{
    if(attempt!==generation||!enabled)return;
