@@ -82,7 +82,7 @@ module.exports = async function driveAuth(req, res) {
         return redirect('/?drive=not-connected', [expiredFlow]);
       }
       const ttl = Math.min(90 * DAY, Number(result.data.refresh_token_expires_in) || 90 * DAY);
-      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token }, ttl)]);
+      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
     } catch { return redirect('/?drive=unavailable', [expiredFlow]); }
   }
 
@@ -115,7 +115,8 @@ module.exports = async function driveAuth(req, res) {
     }
     if (result.data.refresh_token) {
       const ttl = Math.max(1, Math.floor((session.exp - Date.now()) / 1000));
-      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token }, ttl));
+      const clientId = session.clientId || ('plans-' + createHash('sha256').update('plans-device:' + session.refresh).digest('hex').slice(0, 32));
+      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token, clientId }, ttl));
     }
     return send(200, { accessToken: result.data.access_token, expiresIn: result.data.expires_in });
   } catch { return send(502, { error: 'temporarily_unavailable' }); }
@@ -130,5 +131,8 @@ module.exports.getAuthorizedDriveSession = function (req) {
   if (req.headers.host !== expectedHost) return null;
   const session = read(config, req, SESSION);
   if (!session || typeof session.refresh !== 'string' || !session.refresh) return null;
-  return { config, session };
+  const clientId = typeof session.clientId === 'string' && /^plans-[a-f0-9]{32}$/i.test(session.clientId)
+    ? session.clientId
+    : 'plans-' + createHash('sha256').update('plans-device:' + session.refresh).digest('hex').slice(0, 32);
+  return { config, session: { ...session, clientId } };
 };
