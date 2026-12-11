@@ -4,6 +4,22 @@ const { createServer }=require('node:http');
 const { readFileSync }=require('node:fs');
 const { join }=require('node:path');
 
+const ablyMock = `window.__ablyListeners=[];
+window.AblyPubSub={createClient(options){
+ const listeners=[];
+ const connection={state:'connecting',on(fn){listeners.push(fn);}};
+ return {
+  connection,
+  channels:{get(){return {subscribe(handler){
+   window.__ablyListeners.push(handler);
+   return fetch(options.authUrl,{method:options.authMethod,credentials:'same-origin'})
+    .then(response=>{if(!response.ok)throw new Error('Ably auth failed');connection.state='connected';listeners.forEach(fn=>fn({current:'connected'}));});
+  }}}},
+  close(){connection.state='closed';}
+ };
+}};
+window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])listener({name:'progress-changed',data:'changed'});};`;
+
 (async()=>{
  const server=createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
@@ -20,6 +36,9 @@ const { join }=require('node:path');
   for(const width of [320,390,1024,1440]){
    const page=await browser.newPage({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500});
    let active=true, restores=0, prompts=0;
+   await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
+   await page.route('**/api/ably-token',route=>route.fulfill({status:200,contentType:'application/jwt',body:'test.jwt.signature'}));
+   await page.route('**/api/ably-publish',route=>route.fulfill({status:204,body:''}));
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
     assert.equal(route.request().method(),'POST');
@@ -35,6 +54,7 @@ const { join }=require('node:path');
    for(let i=0;i<3;i++){
     await enabled();
     assert.equal(await page.locator('#drive-status').getAttribute('data-state'),'ok');
+    await page.waitForFunction(()=>document.getElementById('drive-realtime-status')?.textContent==='Realtime sync connected');
     if(i<2)await page.reload();
    }
    assert.equal(restores,3);assert.equal(prompts,0);
@@ -65,15 +85,25 @@ const { join }=require('node:path');
    assert.equal(await page.locator('#drive-connect').isVisible(),true);
    assert.equal(await page.locator('#drive-sync-now').isHidden(),true);
    assert.equal(await page.locator('#drive-auto-note').isHidden(),true);
+   assert.equal(await page.locator('#drive-realtime-status').isHidden(),true);
    assert.equal(await page.evaluate(()=>Object.values(localStorage).some(x=>x.includes('mock-short-token'))),false);
    await page.close();
   }
   const url='http://127.0.0.1:'+server.address().port;
   let cloud=null, version=0, writes=0, authRedirects=0;
+  const livePages=[];
   const device=async()=>{
    const context=await browser.newContext({viewport:{width:390,height:844}});
    const page=await context.newPage();
+   livePages.push(page);
    const state={offline:false};
+   await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
+   await page.route('**/api/ably-token',route=>route.fulfill({status:200,contentType:'application/jwt',body:'test.jwt.signature'}));
+   await page.route('**/api/ably-publish',async route=>{
+    assert.ok(cloud,'Ably only notifies after the Drive copy has been written');
+    await route.fulfill({status:204,body:''});
+    await Promise.all(livePages.map(target=>target.evaluate(()=>window.__emitAblyMessage?.())));
+   });
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
     if(action!=='token'){authRedirects++;return route.abort();}
@@ -102,6 +132,7 @@ const { join }=require('node:path');
   await second.page.clock.install();
   await first.page.goto(url+'/?drive=connected#ai');
   await first.ready();
+  await first.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   assert.equal(writes,1);
   await first.task(0).check();
   await first.ready();
@@ -109,11 +140,14 @@ const { join }=require('node:path');
   assert.equal(await first.page.locator('#drive-status').textContent(),'All changes synced');
   await second.page.goto(url+'/#ai');
   await second.ready();
+  await second.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   assert.equal(await second.task(0).isChecked(),true,'fresh device pulls automatically');
   assert.equal(writes,2,'a clean device never overwrites newer progress');
   await first.task(1).check();
   await first.ready();
   assert.equal(writes,3);
+  await second.page.waitForFunction(()=>document.querySelectorAll('[data-task]')[1]?.checked===true,undefined,{timeout:4000});
+  assert.equal(await second.task(1).isChecked(),true,'an Ably notification updates the open device immediately');
   await second.page.clock.fastForward(16000);
   await second.ready();
   assert.equal(await second.task(1).isChecked(),true,'an open device pulls without Refresh or Sync now');
