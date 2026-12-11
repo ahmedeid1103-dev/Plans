@@ -32,8 +32,9 @@ function makeResponse() {
   };
 }
 
-async function invoke(handler, { method = 'POST', host = 'plans.example', origin = ORIGIN, cookie = 'session=valid' } = {}) {
-  const req = { method, headers: { host, origin, cookie }, url: '/api/test' };
+async function invoke(handler, { method = 'POST', host = 'plans.example', origin = ORIGIN, cookie = 'session=valid', clientId = 'plans-123e4567-e89b-42d3-a456-426614174000' } = {}) {
+  const url = '/api/test' + (clientId ? '?clientId=' + encodeURIComponent(clientId) : '');
+  const req = { method, headers: { host, origin, cookie }, url };
   const res = makeResponse();
   await handler(req, res);
   return res;
@@ -55,6 +56,7 @@ test('Ably auth endpoint issues a short-lived subscribe-only JWT for the exact s
   const claims = JSON.parse(Buffer.from(encodedClaims, 'base64url').toString());
   assert.deepEqual(header, { typ: 'JWT', alg: 'HS256', kid: 'app123.key456' });
   assert.deepEqual(JSON.parse(claims['x-ably-capability']), { 'plans:sync': ['subscribe'] });
+  assert.equal(claims['x-ably-clientId'], 'plans-123e4567-e89b-42d3-a456-426614174000');
   assert.equal(claims.exp - claims.iat, 900);
   assert.equal(
     claims['x-ably-revocation-key'],
@@ -74,6 +76,8 @@ test('Ably auth endpoint rejects unauthenticated, cross-origin, and misconfigure
   assert.equal((await invoke(ablyToken, { method: 'GET' })).statusCode, 405);
   assert.equal((await invoke(ablyToken, { cookie: '' })).statusCode, 401);
   assert.equal((await invoke(ablyToken, { origin: 'https://attacker.example' })).statusCode, 403);
+  assert.equal((await invoke(ablyToken, { clientId: '' })).statusCode, 400);
+  assert.equal((await invoke(ablyToken, { clientId: 'attacker-controlled-id' })).statusCode, 400);
 
   delete process.env.ABLY_API_KEY;
   assert.equal((await invoke(ablyToken)).statusCode, 503);
