@@ -1,5 +1,6 @@
 (()=>{'use strict';
 const FILE_NAME='plans-sync-v1.json', KEY='plans-app-v1', VERSION='plans-drive-remote-version-v1', BASE='plans-drive-snapshot-v1';
+const CHECK_INTERVAL_MS=15000;
 const $=id=>document.getElementById(id);
 let accessToken=null, tokenUntil=0, pendingToken=null, busy=false, connected=false, queuedSave=false, lastSync=0;
 const status=(message,state='')=>{const el=$('drive-status');if(el){el.textContent=window.PlansDriveView?.translate(message)||message;el.dataset.state=state;}};
@@ -71,9 +72,11 @@ async function sync({allowUpload=false,allowCreate=false}={}){
   const created=await writeFile(null,local.payload);
   remember(created,digest);synced();return;
  }
- const remote=await readFile(found.id);
- const [localHash,remoteHash]=await Promise.all([hash(local.payload),hash(remote.payload)]);
  const base=baseline();
+ const localHash=await hash(local.payload);
+ if(base?.version===versionKey(found)&&base.digest===localHash&&localStorage.getItem(KEY)===local.raw){synced();return;}
+ const remote=await readFile(found.id);
+ const remoteHash=await hash(remote.payload);
  if(localStorage.getItem(KEY)!==local.raw){queuedSave=true;return;}
  if(localHash===remoteHash){remember(found,remoteHash);synced();return;}
  const clean=base?.id===found.id&&base.digest===localHash;
@@ -180,10 +183,11 @@ function init(){
    await callAuth('disconnect');setConnection(false);localStorage.removeItem(VERSION);localStorage.removeItem(BASE);queuedSave=false;status('Drive disconnected');
   }catch(e){status(e.message,'error');}finally{setBusy(false);}
  });
- const checkOnReturn=()=>{if(connected&&!document.hidden&&Date.now()-lastSync>2000)void runSync({allowUpload:true});};
+ const checkOnReturn=()=>{if(connected&&!busy&&!document.hidden&&navigator.onLine&&Date.now()-lastSync>2000)void runSync({allowUpload:true});};
  window.addEventListener('focus',checkOnReturn);
  document.addEventListener('visibilitychange',checkOnReturn);
  window.addEventListener('online',()=>{if(connected)void runSync({allowUpload:true,allowCreate:true});});
+ window.setInterval(checkOnReturn,CHECK_INTERVAL_MS);
  restore();
 }
 window.PlansDriveSync={onLocalSave(){if(connected)void runSync({allowUpload:true,allowCreate:true});}};

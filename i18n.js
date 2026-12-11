@@ -102,7 +102,7 @@ window.PLAN_UI_AR = {
   "This device is now synced": "تمت مزامنة هذا الجهاز",
   "Drive disconnected": "تم إلغاء ربط Drive",
   "All changes synced": "تمت مزامنة كل التغييرات",
-  "Progress syncs automatically while connected.": "التقدم بيتزامن تلقائيًا طالما Drive متصل.",
+  "Plans checks for new progress automatically while this tab is active.": "التقدم بيتزامن تلقائيًا طالما صفحة Plans مفتوحة قدامك.",
   "Choose carefully: one copy will replace the other.": "اختار بعناية: النسخة اللي تختارها هتحل محل التانية.",
   "Load progress from Drive": "تحميل التقدم من Drive",
   "Upload this device’s progress": "رفع تقدم الجهاز ده",
