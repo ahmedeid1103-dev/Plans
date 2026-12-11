@@ -11,16 +11,23 @@ const API_KEY = 'app123.key456:secret-value';
 const ORIGIN = 'https://plans.example';
 const DRIVE_KEY = Buffer.alloc(32, 7);
 const SESSION = { refresh: 'opaque-google-refresh-token', clientId: 'plans-0123456789abcdef0123456789abcdef' };
+const CHANNEL = 'plans:' + 'a'.repeat(64);
 
 function stubDriveSession(t) {
-  const original = driveAuth.getAuthorizedDriveSession;
-  driveAuth.getAuthorizedDriveSession = req => {
-    if (req.headers.host !== 'plans.example' || req.headers.cookie !== 'session=valid') return null;
-    return { config: { origin: ORIGIN, key: DRIVE_KEY }, session: SESSION };
-  };
-  t.after(() => { driveAuth.getAuthorizedDriveSession = original; });
+  const originalSession = driveAuth.getAuthorizedDriveSession;
+  const originalRealtime = driveAuth.getRealtimeContext;
+  const valid = req => req.headers.host === 'plans.example' && req.headers.cookie === 'session=valid';
+  driveAuth.getAuthorizedDriveSession = req => valid(req)
+    ? { config: { origin: ORIGIN, key: DRIVE_KEY }, session: SESSION }
+    : null;
+  driveAuth.getRealtimeContext = async req => valid(req)
+    ? { config: { origin: ORIGIN, key: DRIVE_KEY }, session: SESSION, channel: CHANNEL }
+    : null;
+  t.after(() => {
+    driveAuth.getAuthorizedDriveSession = originalSession;
+    driveAuth.getRealtimeContext = originalRealtime;
+  });
 }
-
 function makeResponse() {
   const headers = {};
   return {
@@ -47,14 +54,16 @@ test('Ably auth endpoint issues a short-lived subscribe-only JWT for the exact s
 
   const response = await invoke(ablyToken);
   assert.equal(response.statusCode, 200);
-  assert.equal(response.headers['Content-Type'], 'application/jwt');
+  assert.equal(response.headers['Content-Type'], 'application/json');
   assert.match(response.headers['Cache-Control'], /no-store/);
+  const payload = JSON.parse(response.body);
+  assert.equal(payload.channel, CHANNEL);
 
-  const [encodedHeader, encodedClaims, signature] = response.body.split('.');
+  const [encodedHeader, encodedClaims, signature] = payload.token.split('.');
   const header = JSON.parse(Buffer.from(encodedHeader, 'base64url').toString());
   const claims = JSON.parse(Buffer.from(encodedClaims, 'base64url').toString());
   assert.deepEqual(header, { typ: 'JWT', alg: 'HS256', kid: 'app123.key456' });
-  assert.deepEqual(JSON.parse(claims['x-ably-capability']), { 'plans:sync': ['subscribe'] });
+  assert.deepEqual(JSON.parse(claims['x-ably-capability']), { [CHANNEL]: ['subscribe'] });
   assert.equal(claims['x-ably-clientId'], SESSION.clientId);
   assert.equal(claims.exp - claims.iat, 900);
   assert.equal(
@@ -101,7 +110,7 @@ test('Ably publish endpoint sends only a content-free notification after Drive a
   assert.equal(response.statusCode, 204);
   assert.equal(
     captured.url,
-    'https://main.realtime.ably.net/channels/plans%3Async/messages',
+    'https://main.realtime.ably.net/channels/' + encodeURIComponent(CHANNEL) + '/messages',
   );
   assert.equal(captured.options.method, 'POST');
   assert.equal(captured.options.headers.Authorization, 'Basic ' + Buffer.from(API_KEY).toString('base64'));
