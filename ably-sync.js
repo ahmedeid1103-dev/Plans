@@ -132,5 +132,11 @@ function disconnect(){
  try{current?.close();}catch{}
  hide();
 }
-window.PlansAblySync={connect(){enabled=true;void connect();},disconnect};
+function notifyFailed(){
+ show('Realtime sync unavailable — automatic Drive checks remain active.','error');
+}
+function notifyPublished(){
+ if(client?.connection?.state==='connected')show('Realtime sync connected','ok');
+}
+window.PlansAblySync={connect(){enabled=true;void connect();},disconnect,notifyFailed,notifyPublished};
 })();
