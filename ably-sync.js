@@ -44,6 +44,11 @@ function connectionChanged(change,attempt){
   show('Realtime sync reconnecting…','');
  }else if(state==='failed'){
   show('Realtime sync unavailable — automatic Drive checks remain active.','error');
+  const failed=client;
+  client=null;
+  channel=null;
+  try{failed?.close();}catch{}
+  if(enabled)scheduleRetry();
  }
 }
 async function connect(){
@@ -72,7 +77,7 @@ async function connect(){
    if(attempt!==generation||!enabled)return;
    if(message?.name==='progress-changed')window.PlansDriveSync?.onRemoteUpdate?.();
   });
-  if(attempt===generation&&enabled){
+  if(attempt===generation&&enabled&&client===instance){
    show('Realtime sync connected','ok');
    window.PlansDriveSync?.onRemoteUpdate?.();
   }
