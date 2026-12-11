@@ -24,6 +24,12 @@ module.exports = async function ablyToken(req, res) {
   if (!auth) return send(res, 401, { error: 'not_connected' });
   if (req.headers.origin !== auth.config.origin) return send(res, 403, { error: 'wrong_origin' });
 
+  const query = new URL(req.url, 'https://local.invalid').searchParams;
+  const clientId = query.get('clientId') || '';
+  if (!/^plans-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientId)) {
+    return send(res, 400, { error: 'invalid_client_id' });
+  }
+
   const apiKey = process.env.ABLY_API_KEY || '';
   const separator = apiKey.indexOf(':');
   if (separator <= 0) return send(res, 503, { error: 'realtime_not_configured' });
@@ -43,6 +49,7 @@ module.exports = async function ablyToken(req, res) {
     iat: issuedAt,
     exp: issuedAt + TOKEN_TTL_SECONDS,
     'x-ably-capability': JSON.stringify({ [CHANNEL]: ['subscribe'] }),
+    'x-ably-clientId': clientId,
     'x-ably-revocation-key': revocationKey,
   };
   const encodedHeader = Buffer.from(JSON.stringify(header)).toString('base64url');
