@@ -1,8 +1,11 @@
-const { randomBytes, createHash, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
+const { randomBytes, createHash, createHmac, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const FLOW = '__Host-plans-drive-flow';
 const SESSION = '__Host-plans-drive-session';
+const LIVE = '__Host-plans-drive-live';
+const ABLY = 'https://main.realtime.ably.net';
+const LIVE_TTL = 600;
 const ENDPOINT = '/api/drive-auth';
 const DAY = 86400;
 const nonce = () => randomBytes(32).toString('base64url');
@@ -48,6 +51,31 @@ async function token(config, params) {
 function equal(a, b) {
   const left = Buffer.from(a || ''), right = Buffer.from(b || '');
   return left.length === right.length && timingSafeEqual(left, right);
+}
+async function liveChannel(config, req, res, session) {
+  const binding = createHash('sha256').update(session.refresh).digest('base64url');
+  const cached = read(config, req, LIVE);
+  if (cached?.binding === binding && /^plans:[a-f0-9]{64}$/.test(cached.channel)) return cached.channel;
+  const refreshed = await token(config, { grant_type: 'refresh_token', refresh_token: session.refresh });
+  if (!refreshed.ok || typeof refreshed.data.access_token !== 'string') return null;
+  const account = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)', {
+    headers: { Authorization: 'Bearer ' + refreshed.data.access_token },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!account.ok) return null;
+  const id = (await account.json()).user?.permissionId;
+  if (!id || typeof id !== 'string') return null;
+  const channel = 'plans:' + createHmac('sha256', config.key).update(config.origin + ':' + id).digest('hex');
+  res.setHeader('Set-Cookie', issue(config, LIVE, { binding, channel }, LIVE_TTL));
+  return channel;
+}
+async function ablyCall(key, path, body) {
+  return fetch(ABLY + path, {
+    method: 'POST', headers: {
+      Authorization: 'Basic ' + Buffer.from(key).toString('base64'),
+      'Content-Type': 'application/json', 'X-Ably-Version': '1.2',
+    }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000),
+  });
 }
 module.exports = async function driveAuth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -98,12 +126,33 @@ module.exports = async function driveAuth(req, res) {
     return send(200, { url: url.toString() });
   }
   if (action === 'disconnect') {
-    res.setHeader('Set-Cookie', [expiredFlow, expiredSession]);
+    res.setHeader('Set-Cookie', [expiredFlow, expiredSession, cookie(LIVE, '', 0)]);
     return send(200, { connected: false });
   }
-  if (action !== 'token') return send(404, { error: 'unknown_action' });
+  const liveAction = action === 'live-subscribe' || action === 'live-publish';
+  if (action !== 'token' && !liveAction) return send(404, { error: 'unknown_action' });
   const session = read(config, req, SESSION);
   if (!session) return send(401, { error: 'not_connected' });
+  if (liveAction) {
+    const key = process.env.PLANS_ABLY_API_KEY || '';
+    const name = key.split(':')[0];
+    if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/.test(key)) return send(503, { error: 'live_not_configured' });
+    try {
+      const channel = await liveChannel(config, req, res, session);
+      if (!channel) return send(401, { error: 'not_connected' });
+      if (action === 'live-publish') {
+        const result = await ablyCall(key, '/channels/' + encodeURIComponent(channel) + '/messages', { name: 'progress-changed', data: 'changed' });
+        return result.ok ? send(200, { sent: true }) : send(502, { error: 'live_unavailable' });
+      }
+      const result = await ablyCall(key, '/keys/' + encodeURIComponent(name) + '/requestToken',
+        { keyName: name, timestamp: Date.now(), ttl: LIVE_TTL * 1000, capability: JSON.stringify({ [channel]: ['subscribe'] }) });
+      if (!result.ok) return send(502, { error: 'live_unavailable' });
+      const lease = await result.json();
+      if (typeof lease.token !== 'string' || !Number.isFinite(lease.expires)) return send(502, { error: 'live_unavailable' });
+      const expires = lease.expires < 1e12 ? lease.expires * 1000 : lease.expires;
+      return send(200, { token: lease.token, channel, expiresAt: Math.min(expires, Date.now() + LIVE_TTL * 1000) });
+    } catch { return send(502, { error: 'live_unavailable' }); }
+  }
   try {
     const result = await token(config, { grant_type: 'refresh_token', refresh_token: session.refresh });
     if (!result.ok && result.data.error === 'invalid_grant') {
