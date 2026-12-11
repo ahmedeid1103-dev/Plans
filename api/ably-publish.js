@@ -28,7 +28,8 @@ module.exports = async function ablyPublish(req, res) {
   const apiKey = process.env.ABLY_API_KEY || '';
   const separator = apiKey.indexOf(':');
   const keyName = apiKey.slice(0, separator);
-  if (separator <= 0 || !/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(keyName) || !apiKey.slice(separator + 1)) {
+  const keyParts = keyName.split('.');
+  if (separator <= 0 || keyParts.length !== 2 || !keyParts.every(part => /^[A-Za-z0-9_-]+$/.test(part)) || !apiKey.slice(separator + 1)) {
     return send(res, 503, { error: 'realtime_not_configured' });
   }
 
