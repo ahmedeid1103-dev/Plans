@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
+const { createHash, createHmac } = require('node:crypto');
 const handler = require('../api/drive-auth.js');
 
 test('Google consent, protected session restore, expiry and disconnect', async t => {
@@ -60,7 +60,9 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   const revoked=await request('token',{cookie:stored});
   assert.equal(revoked.statusCode,401);
   assert.match(revoked.headers['Set-Cookie'],/Max-Age=0/);
-  assert.match((await request('disconnect',{cookie:stored})).headers['Set-Cookie'][1],/Max-Age=0/);
+  const disconnected = await request('disconnect',{cookie:stored});
+  assert.match(disconnected.headers['Set-Cookie'][1],/Max-Age=0/);
+  assert.match(disconnected.headers['Set-Cookie'][2],/Max-Age=0/);
 });
 
 
