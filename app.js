@@ -219,3 +219,9 @@ languageSwitch.addEventListener('lostpointercapture',event=>{
 });
 window.addEventListener('blur',clearLanguageSwipe);
 window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();document.documentElement.removeAttribute('data-language-pending');document.documentElement.removeAttribute('data-initial-language');
+window.PlansDriveView={
+ translate:tr,
+ confirm:ask,
+ canApply(){return !draftDirty&&!unsaved&&snapshot.state==='ready'&&$('editor').classList.contains('hidden');},
+ apply(){plans=load();route({preserveFocus:true});},
+};
