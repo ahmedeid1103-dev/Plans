@@ -70,7 +70,7 @@ test('Google consent, protected session restore, expiry and disconnect', async t
 });
 
 
-test('realtime channels are stable per Google Drive owner and cached per device session', async t => {
+test('realtime channels are stable per Google Drive owner and reuse the verified session', async t => {
   const oldFetch = global.fetch;
   const envKeys = ['PLANS_DRIVE_ORIGIN','PLANS_DRIVE_SESSION_KEY','GOOGLE_DRIVE_CLIENT_ID','GOOGLE_DRIVE_CLIENT_SECRET'];
   const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -155,10 +155,10 @@ test('realtime channels are stable per Google Drive owner and cached per device 
   assert.equal(first.channel, 'plans:' + createHmac('sha256', Buffer.alloc(32, 9))
     .update('https://plans.example:stable-account-a').digest('hex'));
 
-  const cachedCookie = firstResponse.headers['Set-Cookie'][0].split(';')[0];
+  assert.equal(firstResponse.headers['Set-Cookie'],undefined,'no extra cookie or upstream calls for a verified session');
   const beforeCachedLookup = accountCalls;
   const cached = await handler.getRealtimeContext({
-    headers: { host: 'plans.example', cookie: firstDevice + '; ' + cachedCookie },
+    headers: { host: 'plans.example', cookie: firstDevice },
   }, response());
   assert.equal(cached.channel, first.channel);
   assert.equal(accountCalls, beforeCachedLookup, 'the encrypted owner-channel cache avoids repeated Google lookups');
@@ -171,8 +171,8 @@ test('realtime channels are stable per Google Drive owner and cached per device 
   }, response());
   assert.equal(second.channel, first.channel, 'separate devices using the same Google account share one channel');
   assert.notEqual(other.channel, first.channel, 'a different Google account receives a different channel');
-  assert.equal(tokenCalls, 3);
-  assert.equal(accountCalls, 6);
+  assert.equal(tokenCalls, 0, 'Ably does not refresh Google tokens for a verified session');
+  assert.equal(accountCalls, 3, 'one identity lookup per login, not per realtime request');
   const sessionKey=async cookie=>JSON.parse((await request('session',{cookie})).body).accountKey;
   assert.equal(await sessionKey(firstDevice),await sessionKey(secondDevice));
   assert.notEqual(await sessionKey(firstDevice),await sessionKey(otherAccount));

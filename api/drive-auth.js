@@ -47,6 +47,9 @@ async function token(config, params) {
   });
   return { ok: result.ok, data: await result.json() };
 }
+function channelFor(config, permissionId) {
+  return 'plans:' + createHmac('sha256', config.key).update(config.origin + ':' + permissionId).digest('hex');
+}
 async function drivePermissionId(accessToken) {
   if (typeof accessToken !== 'string' || !accessToken) return null;
   const result = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)', {
@@ -97,7 +100,7 @@ module.exports = async function driveAuth(req, res) {
       if (!permissionId) return redirect('/?drive=not-connected', [expiredFlow]);
       const accountKey = createHmac('sha256', config.key).update('plans-account:' + config.origin + ':' + permissionId).digest('hex');
       const ttl = Math.min(90 * DAY, Number(result.data.refresh_token_expires_in) || 90 * DAY);
-      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, accountKey, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
+      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, accountKey, realtimeChannel: channelFor(config, permissionId), realtimeUntil: Date.now() + LIVE_TTL * 1000, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
     } catch { return redirect('/?drive=unavailable', [expiredFlow]); }
   }
 
@@ -136,7 +139,7 @@ module.exports = async function driveAuth(req, res) {
     if (result.data.refresh_token) {
       const ttl = Math.max(1, Math.floor((session.exp - Date.now()) / 1000));
       const clientId = session.clientId || ('plans-' + createHash('sha256').update('plans-device:' + session.refresh).digest('hex').slice(0, 32));
-      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token, accountKey: session.accountKey, clientId }, ttl));
+      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token, accountKey: session.accountKey, realtimeChannel: session.realtimeChannel, realtimeUntil: session.realtimeUntil, clientId }, ttl));
     }
     return send(200, { accessToken: result.data.access_token, expiresIn: result.data.expires_in, accountKey: session.accountKey });
   } catch { return send(502, { error: 'temporarily_unavailable' }); }
@@ -161,6 +164,11 @@ module.exports.getAuthorizedDriveSession = function (req) {
 module.exports.getRealtimeContext = async function (req, res) {
   const auth = module.exports.getAuthorizedDriveSession(req);
   if (!auth) return null;
+
+  // The encrypted session pins the channel to the Google account verified at sign-in.
+  if (auth.session.realtimeUntil > Date.now() && /^plans:[a-f0-9]{64}$/.test(auth.session.realtimeChannel || '')) {
+    return { ...auth, channel: auth.session.realtimeChannel };
+  }
 
   const bindingFor = refresh => createHash('sha256').update(refresh).digest('hex');
   const cached = read(auth.config, req, LIVE);
@@ -205,9 +213,7 @@ module.exports.getRealtimeContext = async function (req, res) {
       return null;
     }
 
-    const channel = 'plans:' + createHmac('sha256', auth.config.key)
-      .update(auth.config.origin + ':' + permissionId)
-      .digest('hex');
+    const channel = channelFor(auth.config, permissionId);
     cookies.push(issue(auth.config, LIVE, {
       binding: bindingFor(refresh),
       channel,

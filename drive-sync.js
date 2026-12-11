@@ -78,16 +78,14 @@ function useRemote(file,remote,expected,digest){
 }
 async function sync({allowUpload=false,allowCreate=false}={}){
  const local=currentData();
- const found=await findFile();
+ const [found,localHash]=await Promise.all([findFile(),hash(local.payload)]);
  if(!found){
   if(!allowCreate){status('Google Drive connected','ok');return;}
   if(baseline()?.id){setConflict('The previous Drive copy is missing. Your device copy is unchanged.');return;}
-  const digest=await hash(local.payload);
   const created=await writeFile(null,local.payload);
-  remember(created,digest);synced();notifyRealtime();return;
+  remember(created,localHash);synced();notifyRealtime();return;
  }
  const base=baseline();
- const localHash=await hash(local.payload);
  if(base?.version===versionKey(found)&&base.digest===localHash&&scoped.getItem(KEY)===local.raw){synced();return;}
  const remote=await readFile(found.id);
  const remoteHash=await hash(remote.payload);
@@ -170,7 +168,7 @@ function init(){
   try{await withToken(async()=>{
    const local=currentData();const f=await findFile();if(!f)throw new Error('Cloud copy not found.');
    const {payload}=await readFile(f.id);useRemote(f,payload,local.raw,await hash(payload));
-  });}catch(e){status(e.message,'error');}finally{setBusy(false);}
+  });}catch(e){status(e.message,'error');}finally{setBusy(false);flushQueue();}
  });
  $('drive-overwrite-cloud')?.addEventListener('click',async()=>{
   if(busy)return;
@@ -182,7 +180,7 @@ function init(){
    if(scoped.getItem(KEY)!==local.raw){setConflict();return;}
    const updated=await writeFile(f.id,local.payload,etag);
    remember({...updated,id:f.id},digest);synced('Cloud copy replaced with this device’s plans');notifyRealtime();
-  });}catch(e){status(e.message,'error');}finally{setBusy(false);}
+  });}catch(e){status(e.message,'error');}finally{setBusy(false);flushQueue();}
  });
  $('drive-disconnect')?.addEventListener('click',async()=>{
   if(busy)return;

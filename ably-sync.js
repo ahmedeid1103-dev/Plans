@@ -1,6 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-let client=null,channel=null,connecting=false,enabled=false,generation=0,retryTimer=null,sdkPromise=null;
+let client=null,connecting=false,enabled=false,generation=0,retryTimer=null,sdkPromise=null;
+let attached=false, reconnectGap=false;
 const translate=message=>window.PlansDriveView?.translate(message)||message;
 function show(message,state=''){
  const el=$('drive-realtime-status');
@@ -18,7 +19,7 @@ function hide(){
 }
 async function requestRealtimeAuth(){
  const response=await fetch('/api/ably-token',{
-  method:'POST',credentials:'same-origin',cache:'no-store'
+  method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)
  });
  if(!response.ok)throw new Error('Ably authentication failed ('+response.status+').');
  const result=await response.json();
@@ -32,8 +33,10 @@ function loadSdk(){
   const script=document.createElement('script');
   script.src='https://cdn.ably.com/lib/ably.min-3.js';
   script.async=true;
-  script.onload=()=>resolve(!!window.AblyPubSub?.createClient);
-  script.onerror=()=>resolve(false);
+  const done=ok=>{clearTimeout(timer);script.onload=null;script.onerror=null;if(!ok)script.remove();resolve(ok);};
+  const timer=setTimeout(()=>done(false),10000);
+  script.onload=()=>done(!!window.AblyPubSub?.createClient);
+  script.onerror=()=>done(false);
   document.head.appendChild(script);
  }).finally(()=>{sdkPromise=null;});
  return sdkPromise;
@@ -46,15 +49,20 @@ function connectionChanged(change,attempt){
  if(attempt!==generation)return;
  const state=change?.current||client?.connection?.state;
  if(state==='connected'){
-  show('Realtime sync connected','ok');
-  window.PlansDriveSync?.onRemoteUpdate?.();
+  if(attached){
+   show('Realtime sync connected','ok');
+   if(reconnectGap)window.PlansDriveSync?.onRemoteUpdate?.();
+  }
+  reconnectGap=false;
  }else if(state==='connecting'||state==='disconnected'||state==='suspended'){
+  if(attached)reconnectGap=true;
   show('Realtime sync reconnecting…','');
  }else if(state==='failed'){
   show('Realtime sync unavailable — automatic Drive checks remain active.','error');
   const failed=client;
   client=null;
-  channel=null;
+  attached=false;
+  reconnectGap=false;
   try{failed?.close();}catch{}
   if(enabled)scheduleRetry();
  }
@@ -66,9 +74,8 @@ async function connect(){
  show('Connecting realtime sync…');
  let instance=null;
  try{
-  if(!await loadSdk())throw new Error('Ably browser SDK could not be loaded.');
-  if(!enabled||attempt!==generation)return;
-  const initialAuth=await requestRealtimeAuth();
+  const [loaded,initialAuth]=await Promise.all([loadSdk(),requestRealtimeAuth()]);
+  if(!loaded)throw new Error('Ably browser SDK could not be loaded.');
   if(!enabled||attempt!==generation)return;
   const channelName=initialAuth.channel;
   let initialToken=initialAuth.token;
@@ -91,19 +98,20 @@ async function connect(){
   client=instance;
   instance.connection.on(change=>connectionChanged(change,attempt));
   const nextChannel=instance.channels.get(channelName);
-  channel=nextChannel;
   await nextChannel.subscribe(message=>{
    if(attempt!==generation||!enabled)return;
    if(message?.name==='progress-changed')window.PlansDriveSync?.onRemoteUpdate?.();
   });
   if(attempt===generation&&enabled&&client===instance){
+   attached=true;
    show('Realtime sync connected','ok');
    window.PlansDriveSync?.onRemoteUpdate?.();
   }
  }catch(error){
   if(attempt===generation){
    if(client===instance)client=null;
-   channel=null;
+   attached=false;
+   reconnectGap=false;
    try{instance?.close();}catch{}
    show('Realtime sync unavailable — automatic Drive checks remain active.','error');
    if(enabled)scheduleRetry();
@@ -119,7 +127,8 @@ function disconnect(){
  retryTimer=null;
  const current=client;
  client=null;
- channel=null;
+ attached=false;
+ reconnectGap=false;
  connecting=false;
  try{current?.close();}catch{}
  hide();
@@ -128,7 +137,7 @@ function notifyFailed(){
  show('Realtime sync unavailable — automatic Drive checks remain active.','error');
 }
 function notifyPublished(){
- if(client?.connection?.state==='connected')show('Realtime sync connected','ok');
+ if(attached&&client?.connection?.state==='connected')show('Realtime sync connected','ok');
 }
 window.PlansAblySync={connect(){enabled=true;void connect();},disconnect,notifyFailed,notifyPublished};
 })();
