@@ -12,8 +12,10 @@ window.AblyPubSub={createClient(options){
   connection,
   channels:{get(){return {subscribe(handler){
    window.__ablyListeners.push(handler);
-   return fetch(options.authUrl,{method:options.authMethod,credentials:'same-origin'})
-    .then(response=>{if(!response.ok)throw new Error('Ably auth failed');connection.state='connected';listeners.forEach(fn=>fn({current:'connected'}));});
+   return new Promise((resolve,reject)=>options.authCallback({clientId:options.clientId},(error,token)=>{
+    if(error)return reject(error);
+    connection.state='connected';listeners.forEach(fn=>fn({current:'connected'}));resolve(token);
+   }));
   }}}},
   close(){connection.state='closed';}
  };
@@ -37,7 +39,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const page=await browser.newPage({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500});
    let active=true, restores=0, prompts=0;
    await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
-   await page.route('**/api/ably-token',route=>route.fulfill({status:200,contentType:'application/jwt',body:'test.jwt.signature'}));
+   await page.route('**/api/ably-token*',route=>route.fulfill({status:200,contentType:'application/jwt',body:'test.jwt.signature'}));
    await page.route('**/api/ably-publish',route=>route.fulfill({status:204,body:''}));
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
