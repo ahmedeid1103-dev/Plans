@@ -56,3 +56,55 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   assert.match(revoked.headers['Set-Cookie'],/Max-Age=0/);
   assert.match((await request('disconnect',{cookie:stored})).headers['Set-Cookie'][1],/Max-Age=0/);
 });
+
+test('real-time tokens are subscribe-only and scoped to the verified Drive owner', async t => {
+ const old = global.fetch;
+ const envKey = process.env.PLANS_ABLY_API_KEY;
+ t.after(() => { global.fetch = old; if(envKey===undefined)delete process.env.PLANS_ABLY_API_KEY;else process.env.PLANS_ABLY_API_KEY=envKey; });
+ process.env.PLANS_ABLY_API_KEY='app123.key123:secret123';
+ const origin = 'https://plans.example';
+ const calls = [];
+ global.fetch = async (url, options) => {
+  if (url==='https://oauth2.googleapis.com/token') {
+   const body=options.body;
+   return new Response(JSON.stringify(body.get('grant_type')==='authorization_code'
+    ?{ refresh_token:body.get('code'),scope:'https://www.googleapis.com/auth/drive.appdata' }
+    :{access_token:body.get('refresh_token'),expires_in:3600}));
+  }
+  if(url.startsWith('https://www.googleapis.com/drive/v3/about')) {
+   return new Response(JSON.stringify({user:{permissionId:options.headers.Authorization==='Bearer other-account'?'account-b':'account-a'}}));
+  }
+  assert.ok(url.startsWith('https://main.realtime.ably.net/'));
+  assert.equal(options.headers.Authorization,'Basic '+Buffer.from(process.env.PLANS_ABLY_API_KEY).toString('base64'));
+  const parsed=JSON.parse(options.body);
+  calls.push({url,body:parsed});
+  return new Response(JSON.stringify({token:'read-only-short-token',expires:Date.now()+600000}));
+ };
+ async function req(action,{method='POST',cookie='',from=origin,search=''}={}){
+  const headers={};
+  const res={headers,setHeader:(k,v)=>{headers[k]=v;},end(body){this.body=body;}};
+  await handler({url:'/api/drive-auth?action='+action+search,method,headers:{host:'plans.example',origin:from,cookie}},res);
+  return res;
+ }
+ async function connect(code){
+  const start=await req('connect'), state=new URL(JSON.parse(start.body).url).searchParams.get('state');
+  const res=await req('callback',{method:'GET',cookie:start.headers['Set-Cookie'].split(';')[0],search:'&code='+code+'&state='+state});
+  return res.headers['Set-Cookie'][1].split(';')[0];
+ }
+ assert.equal((await req('live-subscribe')).statusCode,401);
+ const a=await connect('account-a-first'), b=await connect('account-a-second'), c=await connect('other-account');
+ assert.equal((await req('live-subscribe',{cookie:a,from:'https://wrong.example'})).statusCode,403);
+ const first=await req('live-subscribe',{cookie:a,search:'&channel=not-the-owners-channel'});
+ const channel=JSON.parse(first.body).channel;
+ assert.match(channel,/^plans:[a-f0-9]{64}$/);
+ assert.equal(JSON.parse((await req('live-subscribe',{cookie:b})).body).channel,channel);
+ assert.notEqual(JSON.parse((await req('live-subscribe',{cookie:c})).body).channel,channel);
+ assert.deepEqual(JSON.parse(calls[0].body.capability),{[channel]:['subscribe']});
+ assert.ok(!first.body.includes('secret123')&&!first.body.includes('account-a'));
+ const grant=first.headers['Set-Cookie'].split(';')[0];
+ const sent=await req('live-publish',{cookie:a+'; '+grant,search:'&channel=untrusted'});
+ assert.equal(sent.statusCode,200);
+ assert.deepEqual(calls.at(-1),{url:'https://main.realtime.ably.net/channels/'+encodeURIComponent(channel)+'/messages',body:{name:'progress-changed',data:'changed'}});
+ await req('live-publish',{cookie:c+'; '+grant});
+ assert.notEqual(calls.at(-1).url,'https://main.realtime.ably.net/channels/'+encodeURIComponent(channel)+'/messages');
+});
