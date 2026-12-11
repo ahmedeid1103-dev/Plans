@@ -1,8 +1,10 @@
-const { randomBytes, createHash, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
+const { randomBytes, createHash, createHmac, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const FLOW = '__Host-plans-drive-flow';
 const SESSION = '__Host-plans-drive-session';
+const LIVE = '__Host-plans-drive-live';
+const LIVE_TTL = 600;
 const ENDPOINT = '/api/drive-auth';
 const DAY = 86400;
 const nonce = () => randomBytes(32).toString('base64url');
@@ -68,7 +70,7 @@ module.exports = async function driveAuth(req, res) {
   const action = query.get('action');
   if (!config) return send(503, { error: 'not_configured' });
   if (req.headers.host !== new URL(config.origin).host) return send(403, { error: 'wrong_host' });
-  const expiredFlow = cookie(FLOW, '', 0), expiredSession = cookie(SESSION, '', 0);
+  const expiredFlow = cookie(FLOW, '', 0), expiredSession = cookie(SESSION, '', 0), expiredLive = cookie(LIVE, '', 0);
 
   if (action === 'callback' && req.method === 'GET') {
     const flow = read(config, req, FLOW);
@@ -82,7 +84,7 @@ module.exports = async function driveAuth(req, res) {
         return redirect('/?drive=not-connected', [expiredFlow]);
       }
       const ttl = Math.min(90 * DAY, Number(result.data.refresh_token_expires_in) || 90 * DAY);
-      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token }, ttl)]);
+      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
     } catch { return redirect('/?drive=unavailable', [expiredFlow]); }
   }
 
@@ -98,7 +100,7 @@ module.exports = async function driveAuth(req, res) {
     return send(200, { url: url.toString() });
   }
   if (action === 'disconnect') {
-    res.setHeader('Set-Cookie', [expiredFlow, expiredSession]);
+    res.setHeader('Set-Cookie', [expiredFlow, expiredSession, expiredLive]);
     return send(200, { connected: false });
   }
   if (action !== 'token') return send(404, { error: 'unknown_action' });
@@ -115,8 +117,90 @@ module.exports = async function driveAuth(req, res) {
     }
     if (result.data.refresh_token) {
       const ttl = Math.max(1, Math.floor((session.exp - Date.now()) / 1000));
-      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token }, ttl));
+      const clientId = session.clientId || ('plans-' + createHash('sha256').update('plans-device:' + session.refresh).digest('hex').slice(0, 32));
+      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token, clientId }, ttl));
     }
     return send(200, { accessToken: result.data.access_token, expiresIn: result.data.expires_in });
   } catch { return send(502, { error: 'temporarily_unavailable' }); }
+};
+
+
+module.exports.getAuthorizedDriveSession = function (req) {
+  const config = configuration();
+  if (!config) return null;
+  let expectedHost;
+  try { expectedHost = new URL(config.origin).host; } catch { return null; }
+  if (req.headers.host !== expectedHost) return null;
+  const session = read(config, req, SESSION);
+  if (!session || typeof session.refresh !== 'string' || !session.refresh) return null;
+  const clientId = typeof session.clientId === 'string' && /^plans-[a-f0-9]{32}$/i.test(session.clientId)
+    ? session.clientId
+    : 'plans-' + createHash('sha256').update('plans-device:' + session.refresh).digest('hex').slice(0, 32);
+  return { config, session: { ...session, clientId } };
+};
+
+
+module.exports.getRealtimeContext = async function (req, res) {
+  const auth = module.exports.getAuthorizedDriveSession(req);
+  if (!auth) return null;
+
+  const bindingFor = refresh => createHash('sha256').update(refresh).digest('hex');
+  const cached = read(auth.config, req, LIVE);
+  if (cached?.binding === bindingFor(auth.session.refresh) && /^plans:[a-f0-9]{64}$/.test(cached.channel)) {
+    return { ...auth, channel: cached.channel };
+  }
+
+  try {
+    const refreshed = await token(auth.config, {
+      grant_type: 'refresh_token',
+      refresh_token: auth.session.refresh,
+    });
+    if (!refreshed.ok || typeof refreshed.data.access_token !== 'string') return null;
+
+    let refresh = auth.session.refresh;
+    const cookies = [];
+    if (typeof refreshed.data.refresh_token === 'string' && refreshed.data.refresh_token) {
+      refresh = refreshed.data.refresh_token;
+      const ttl = Math.max(1, Math.floor((auth.session.exp - Date.now()) / 1000));
+      cookies.push(issue(auth.config, SESSION, {
+        refresh,
+        clientId: auth.session.clientId,
+      }, ttl));
+    }
+
+    const accountResponse = await fetch(
+      'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)',
+      {
+        headers: { Authorization: 'Bearer ' + refreshed.data.access_token },
+        signal: AbortSignal.timeout(7000),
+      },
+    );
+    if (!accountResponse.ok) {
+      if (cookies.length) res.setHeader('Set-Cookie', cookies);
+      return null;
+    }
+
+    const permissionId = (await accountResponse.json()).user?.permissionId;
+    if (typeof permissionId !== 'string' || !permissionId) {
+      if (cookies.length) res.setHeader('Set-Cookie', cookies);
+      return null;
+    }
+
+    const channel = 'plans:' + createHmac('sha256', auth.config.key)
+      .update(auth.config.origin + ':' + permissionId)
+      .digest('hex');
+    cookies.push(issue(auth.config, LIVE, {
+      binding: bindingFor(refresh),
+      channel,
+    }, LIVE_TTL));
+    res.setHeader('Set-Cookie', cookies);
+
+    return {
+      ...auth,
+      session: { ...auth.session, refresh },
+      channel,
+    };
+  } catch {
+    return null;
+  }
 };

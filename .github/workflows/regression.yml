@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - name: JavaScript syntax
         run: |
-          for f in app.js model.js locale.js views.js i18n.js data.js nextjs-plan.js drive-sync.js api/drive-auth.js; do node --check "$f" || exit 1; done
+          for f in app.js model.js locale.js views.js i18n.js data.js nextjs-plan.js drive-sync.js ably-sync.js api/drive-auth.js api/ably-token.js api/ably-publish.js; do node --check "$f" || exit 1; done
       - name: Model regression tests
         run: node --test tests/*.test.cjs
       - name: Install browser test tools

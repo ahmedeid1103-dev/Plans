@@ -602,6 +602,8 @@ html[data-initial-language="ar"] #language .language-thumb{
 .drive-menu [disabled]{opacity:.55;cursor:wait}
 #drive-status[data-state="ok"]{color:var(--accent)}
 #drive-status[data-state="error"],#drive-status[data-state="conflict"]{color:#a14b36}
+#drive-realtime-status[data-state="ok"]{color:var(--accent)}
+#drive-realtime-status[data-state="error"]{color:#a14b36}
 .drive-conflict-actions{display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .drive-disconnect{justify-self:start;border:0;background:none;color:var(--muted);font-size:12px;padding:5px 0;text-decoration:underline}
 @media(max-width:380px){.header-actions{gap:6px}}

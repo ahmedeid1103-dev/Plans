@@ -4,7 +4,8 @@ A lightweight bilingual planning workspace for organizing learning roadmaps, wor
 
 **Languages:** English (LTR) and Arabic (RTL)  
 **Stack:** HTML5, CSS3, Vanilla JavaScript  
-**Runtime:** Static site; no build step, framework, backend, account, or external dependency required.
+**Runtime:** Static HTML/CSS/JavaScript hosted on Vercel, with Vercel serverless API routes for Google Drive OAuth and Ably authentication/notifications. No frontend framework or build step is required.
+**Realtime:** Ably Pub/Sub v3 is loaded from the official CDN only while Google Drive is connected.
 
 ## Features
 
@@ -20,13 +21,13 @@ A lightweight bilingual planning workspace for organizing learning roadmaps, wor
 
 ## Run locally
 
-Open `index.html` directly in a browser, or start a local static server:
+Open `index.html` directly in a browser, or start a local static server for UI-only development:
 
 ```bash
 python -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`.
+Then visit `http://localhost:8000`. Google Drive OAuth and Ably realtime require the Vercel API routes and their environment variables, so those integrations are not available from this static local server.
 
 ## Deploy to Vercel
 
@@ -36,11 +37,11 @@ Then visit `http://localhost:8000`.
 4. Leave the build command and output directory empty; serve the repository root.
 5. Deploy.
 
-No environment variables or build command are required.
+No build command is required. Configure the existing Google Drive OAuth/session variables and `ABLY_API_KEY` in Vercel; keep `ABLY_API_KEY` encrypted and server-side only.
 
 ## Data and privacy
 
-Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. Storage schema v3 adds the Next.js/TWF roadmap once to existing saved data while preserving AI progress and user-created plans. Deleted plans remain deleted after migration. Writes check the previously loaded snapshot to avoid silently overwriting newer tab data. Preview and production origins have separate browser storage. This version does not include a backup or restore interface. The app has no authentication and is not intended to store sensitive information.
+Plans are stored in `localStorage` for the current browser and website origin. They are not synchronized across devices or browsers. Clearing site data may remove saved plans. Storage schema v3 adds the Next.js/TWF roadmap once to existing saved data while preserving AI progress and user-created plans. Deleted plans remain deleted after migration. Writes check the previously loaded snapshot to avoid silently overwriting newer tab data. Preview and production origins have separate browser storage. This version does not include a backup or restore interface. Plans has no separate application account system; Google Drive OAuth authorizes each device's access to its own cloud backup. Do not use it to store highly sensitive information. Real-time device notifications use Ably Pub/Sub after a successful Google Drive save; Google Drive remains the source of truth and Ably messages contain no plan data. Channels are derived server-side from the authenticated Google Drive account permission ID, so separate Google accounts do not receive one another's notifications. The browser receives a short-lived, subscribe-only JWT from `/api/ably-token`, authenticated by the existing Google Drive session. The `ABLY_API_KEY` secret is server-side only and should be configured in Vercel Production. If Ably is unavailable, the existing periodic Drive check remains as a fallback.
 
 ## Bilingual behavior
 
@@ -57,7 +58,12 @@ node --check i18n.js
 node --check model.js
 node --check locale.js
 node --check views.js
-node --test tests/model.test.cjs
+node --check drive-sync.js
+node --check ably-sync.js
+node --check api/drive-auth.js
+node --check api/ably-token.js
+node --check api/ably-publish.js
+node --test tests/*.test.cjs
 ```
 
 For browser regression tests (development only):
@@ -68,7 +74,7 @@ npx playwright install chromium
 node tests/browser.cjs
 ```
 
-The browser suite runs against a local static server. The app is dependency-free and can be hosted as a static site. Real cross-device synchronization, authentication, and server-side storage are not included in this version.
+The browser suite runs against a local static server and mocks the external integrations. Production cross-device synchronization uses Google Drive as the source of truth and Ably for content-free realtime notifications; a 15-second Drive check remains as a recovery fallback.
 
 ## License
 
