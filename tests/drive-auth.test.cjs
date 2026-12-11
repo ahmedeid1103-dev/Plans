@@ -62,3 +62,108 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   assert.match(revoked.headers['Set-Cookie'],/Max-Age=0/);
   assert.match((await request('disconnect',{cookie:stored})).headers['Set-Cookie'][1],/Max-Age=0/);
 });
+
+
+test('realtime channels are stable per Google Drive owner and cached per device session', async t => {
+  const oldFetch = global.fetch;
+  const envKeys = ['PLANS_DRIVE_ORIGIN','PLANS_DRIVE_SESSION_KEY','GOOGLE_DRIVE_CLIENT_ID','GOOGLE_DRIVE_CLIENT_SECRET'];
+  const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+  Object.assign(process.env, {
+    PLANS_DRIVE_ORIGIN: 'https://plans.example',
+    PLANS_DRIVE_SESSION_KEY: Buffer.alloc(32, 9).toString('base64url'),
+    GOOGLE_DRIVE_CLIENT_ID: 'test-client',
+    GOOGLE_DRIVE_CLIENT_SECRET: 'test-only',
+  });
+  t.after(() => {
+    global.fetch = oldFetch;
+    for (const key of envKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  });
+
+  let tokenCalls = 0, accountCalls = 0;
+  global.fetch = async (url, options) => {
+    if (url === 'https://oauth2.googleapis.com/token') {
+      const grant = options.body.get('grant_type');
+      if (grant === 'authorization_code') {
+        return new Response(JSON.stringify({
+          refresh_token: options.body.get('code'),
+          scope: 'https://www.googleapis.com/auth/drive.appdata',
+        }));
+      }
+      tokenCalls++;
+      return new Response(JSON.stringify({
+        access_token: 'access-' + options.body.get('refresh_token'),
+        expires_in: 3600,
+      }));
+    }
+    if (url === 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)') {
+      accountCalls++;
+      const refresh = options.headers.Authorization.slice('Bearer access-'.length);
+      const permissionId = refresh.startsWith('account-a') ? 'stable-account-a' : 'stable-account-b';
+      return new Response(JSON.stringify({ user: { permissionId } }));
+    }
+    throw new Error('Unexpected request: ' + url);
+  };
+
+  async function request(action, { method = 'POST', cookie = '', search = '' } = {}) {
+    const headers = {};
+    const res = { headers, setHeader: (key, value) => { headers[key] = value; }, end(body) { this.body = body; } };
+    await handler({
+      url: '/api/drive-auth?action=' + action + search,
+      method,
+      headers: { host: 'plans.example', origin: 'https://plans.example', cookie },
+    }, res);
+    return res;
+  }
+
+  async function connect(refreshToken) {
+    const start = await request('connect');
+    const authUrl = new URL(JSON.parse(start.body).url);
+    const flow = start.headers['Set-Cookie'].split(';')[0];
+    const callback = await request('callback', {
+      method: 'GET',
+      cookie: flow,
+      search: '&code=' + encodeURIComponent(refreshToken) + '&state=' + encodeURIComponent(authUrl.searchParams.get('state')),
+    });
+    return callback.headers['Set-Cookie'][1].split(';')[0];
+  }
+
+  function response() {
+    const headers = {};
+    return { headers, setHeader: (key, value) => { headers[key] = value; } };
+  }
+
+  const firstDevice = await connect('account-a-device-1');
+  const secondDevice = await connect('account-a-device-2');
+  const otherAccount = await connect('account-b-device-1');
+
+  const firstResponse = response();
+  const first = await handler.getRealtimeContext({
+    headers: { host: 'plans.example', cookie: firstDevice },
+  }, firstResponse);
+  assert.ok(first);
+  assert.match(first.channel, /^plans:[a-f0-9]{64}$/);
+  assert.equal(first.channel, 'plans:' + createHmac('sha256', Buffer.alloc(32, 9))
+    .update('https://plans.example:stable-account-a').digest('hex'));
+
+  const cachedCookie = firstResponse.headers['Set-Cookie'][0].split(';')[0];
+  const beforeCachedLookup = accountCalls;
+  const cached = await handler.getRealtimeContext({
+    headers: { host: 'plans.example', cookie: firstDevice + '; ' + cachedCookie },
+  }, response());
+  assert.equal(cached.channel, first.channel);
+  assert.equal(accountCalls, beforeCachedLookup, 'the encrypted owner-channel cache avoids repeated Google lookups');
+
+  const second = await handler.getRealtimeContext({
+    headers: { host: 'plans.example', cookie: secondDevice },
+  }, response());
+  const other = await handler.getRealtimeContext({
+    headers: { host: 'plans.example', cookie: otherAccount },
+  }, response());
+  assert.equal(second.channel, first.channel, 'separate devices using the same Google account share one channel');
+  assert.notEqual(other.channel, first.channel, 'a different Google account receives a different channel');
+  assert.equal(tokenCalls, 3);
+  assert.equal(accountCalls, 3);
+});
