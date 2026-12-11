@@ -37,9 +37,6 @@ module.exports = async function ablyToken(req, res) {
   }
 
   const issuedAt = Math.floor(Date.now() / 1000);
-  const revocationKey = createHmac('sha256', auth.config.key)
-    .update('plans-ably:' + auth.session.refresh)
-    .digest('hex');
   const header = { typ: 'JWT', alg: 'HS256', kid: keyName };
   const claims = {
     iat: issuedAt,
