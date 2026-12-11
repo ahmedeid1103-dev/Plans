@@ -1,5 +1,6 @@
-const { randomBytes, createHash, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
+const { randomBytes, createHash, createHmac, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
 const TOKEN = 'https://oauth2.googleapis.com/token';
+const ABLY = 'https://main.realtime.ably.net';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const FLOW = '__Host-plans-drive-flow';
 const SESSION = '__Host-plans-drive-session';
@@ -48,6 +49,31 @@ async function token(config, params) {
 function equal(a, b) {
   const left = Buffer.from(a || ''), right = Buffer.from(b || '');
   return left.length === right.length && timingSafeEqual(left, right);
+}
+async function revokeAblySessionTokens(config, session) {
+  const key = process.env.ABLY_API_KEY || '';
+  const separator = key.indexOf(':');
+  if (separator <= 0 || !session?.refresh) return;
+  const keyName = key.slice(0, separator);
+  const keySecret = key.slice(separator + 1);
+  if (!/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(keyName) || !keySecret) return;
+  const revocationKey = createHmac('sha256', config.key)
+    .update('plans-ably:' + session.refresh)
+    .digest('hex');
+  try {
+    await fetch(ABLY + '/keys/' + encodeURIComponent(keyName) + '/revokeTokens', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Basic ' + Buffer.from(key).toString('base64'),
+        'Content-Type': 'application/json',
+        'X-Ably-Version': '1.2',
+      },
+      body: JSON.stringify({ targets: ['revocationKey:' + revocationKey] }),
+      signal: AbortSignal.timeout(2500),
+    });
+  } catch {
+    // Disconnect must still clear the local Google Drive session if Ably is unavailable.
+  }
 }
 module.exports = async function driveAuth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -98,6 +124,8 @@ module.exports = async function driveAuth(req, res) {
     return send(200, { url: url.toString() });
   }
   if (action === 'disconnect') {
+    const session = read(config, req, SESSION);
+    if (session) await revokeAblySessionTokens(config, session);
     res.setHeader('Set-Cookie', [expiredFlow, expiredSession]);
     return send(200, { connected: false });
   }
@@ -119,4 +147,16 @@ module.exports = async function driveAuth(req, res) {
     }
     return send(200, { accessToken: result.data.access_token, expiresIn: result.data.expires_in });
   } catch { return send(502, { error: 'temporarily_unavailable' }); }
+};
+
+
+module.exports.getAuthorizedDriveSession = function (req) {
+  const config = configuration();
+  if (!config) return null;
+  let expectedHost;
+  try { expectedHost = new URL(config.origin).host; } catch { return null; }
+  if (req.headers.host !== expectedHost) return null;
+  const session = read(config, req, SESSION);
+  if (!session || typeof session.refresh !== 'string' || !session.refresh) return null;
+  return { config, session };
 };
