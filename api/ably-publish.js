@@ -3,7 +3,6 @@
 const driveAuth = require('./drive-auth');
 
 const ABLY = 'https://main.realtime.ably.net';
-const CHANNEL = 'plans:sync';
 
 function send(res, status, body = null) {
   res.statusCode = status;
@@ -23,15 +22,19 @@ module.exports = async function ablyPublish(req, res) {
   if (!auth) return send(res, 401, { error: 'not_connected' });
   if (req.headers.origin !== auth.config.origin) return send(res, 403, { error: 'wrong_origin' });
 
+  const realtime = await driveAuth.getRealtimeContext(req, res);
+  if (!realtime) return send(res, 503, { error: 'realtime_identity_unavailable' });
+
   const apiKey = process.env.ABLY_API_KEY || '';
   const separator = apiKey.indexOf(':');
-  if (separator <= 0 || !apiKey.slice(separator + 1)) {
+  const keyName = apiKey.slice(0, separator);
+  if (separator <= 0 || !/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(keyName) || !apiKey.slice(separator + 1)) {
     return send(res, 503, { error: 'realtime_not_configured' });
   }
 
   try {
     const response = await fetch(
-      ABLY + '/channels/' + encodeURIComponent(CHANNEL) + '/messages',
+      ABLY + '/channels/' + encodeURIComponent(realtime.channel) + '/messages',
       {
         method: 'POST',
         headers: {
