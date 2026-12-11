@@ -55,9 +55,13 @@ function synced(message){
  $('drive-conflict-actions')?.classList.add('hidden');
  status(message||'All changes synced','ok');
 }
-function notifyRealtime(){
+async function notifyRealtime(){
  if(!connected)return;
- void fetch('/api/ably-publish',{method:'POST',credentials:'same-origin',cache:'no-store'}).catch(()=>{});
+ try{
+  const response=await fetch('/api/ably-publish',{method:'POST',credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)window.PlansAblySync?.notifyFailed();
+  else window.PlansAblySync?.notifyPublished();
+ }catch{window.PlansAblySync?.notifyFailed();}
 }
 function flushQueue(){
  if(queuedSave){queuedSave=false;void runSync({allowUpload:true,allowCreate:true});return;}
