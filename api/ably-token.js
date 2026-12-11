@@ -3,7 +3,6 @@
 const { createHmac } = require('node:crypto');
 const driveAuth = require('./drive-auth');
 
-const CHANNEL = 'plans:sync';
 const TOKEN_TTL_SECONDS = 15 * 60;
 
 function send(res, status, body, contentType = 'application/json') {
@@ -24,6 +23,9 @@ module.exports = async function ablyToken(req, res) {
   if (!auth) return send(res, 401, { error: 'not_connected' });
   if (req.headers.origin !== auth.config.origin) return send(res, 403, { error: 'wrong_origin' });
 
+  const realtime = await driveAuth.getRealtimeContext(req, res);
+  if (!realtime) return send(res, 503, { error: 'realtime_identity_unavailable' });
+
   const apiKey = process.env.ABLY_API_KEY || '';
   const separator = apiKey.indexOf(':');
   if (separator <= 0) return send(res, 503, { error: 'realtime_not_configured' });
@@ -42,9 +44,9 @@ module.exports = async function ablyToken(req, res) {
   const claims = {
     iat: issuedAt,
     exp: issuedAt + TOKEN_TTL_SECONDS,
-    'x-ably-capability': JSON.stringify({ [CHANNEL]: ['subscribe'] }),
-    'x-ably-clientId': auth.session.clientId,
-    'x-ably-revocation-key': revocationKey,
+    'x-ably-capability': JSON.stringify({ [realtime.channel]: ['subscribe'] }),
+    'x-ably-clientId': realtime.session.clientId,
+    'x-ably-revocation-key': createHmac('sha256', auth.config.key).update('plans-ably:' + realtime.session.refresh).digest('hex'),
   };
   const encodedHeader = Buffer.from(JSON.stringify(header)).toString('base64url');
   const encodedClaims = Buffer.from(JSON.stringify(claims)).toString('base64url');
