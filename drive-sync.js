@@ -2,14 +2,15 @@
 const FILE_NAME='plans-sync-v1.json', KEY='plans-app-v1', VERSION='plans-drive-remote-version-v1', BASE='plans-drive-snapshot-v1';
 const CHECK_INTERVAL_MS=15000;
 const $=id=>document.getElementById(id);
-let accessToken=null, tokenUntil=0, pendingToken=null, busy=false, connected=false, queuedSave=false, lastSync=0;
+let accessToken=null, tokenUntil=0, pendingToken=null, busy=false, connected=false, queuedSave=false, lastSync=0, pendingLivePull=false;
+let liveStream=null, liveTimer=null, livePending=false, liveGeneration=0;
 const status=(message,state='')=>{const el=$('drive-status');if(el){el.textContent=window.PlansDriveView?.translate(message)||message;el.dataset.state=state;}};
 const setBusy=value=>{busy=value;for(const id of ['drive-sync-now','drive-connect','drive-disconnect','drive-use-cloud','drive-overwrite-cloud']){const b=$(id);if(b)b.disabled=value;}};
 function setConnection(value){
  connected=value;
  $('drive-connect')?.classList.toggle('hidden',value);
  for(const id of ['drive-auto-note','drive-sync-now','drive-disconnect'])$(id)?.classList.toggle('hidden',!value);
- if(!value){accessToken=null;tokenUntil=0;$('drive-conflict-actions')?.classList.add('hidden');}
+ if(!value){stopLive();accessToken=null;tokenUntil=0;$('drive-conflict-actions')?.classList.add('hidden');}
 }
 const headers=()=>({Authorization:'Bearer '+accessToken});
 async function api(url,options={}){const r=await fetch('https://www.googleapis.com/drive/v3/'+url,{...options,headers:{...headers(),...(options.headers||{})}});if(!r.ok)throw new Error('Google Drive request failed ('+r.status+').');return r.status===204?null:r.json();}
@@ -62,6 +63,55 @@ function useRemote(file,remote,expected,digest){
  window.PlansDriveView.apply();
  remember(file,digest);synced('Latest progress loaded from Google Drive.');
 }
+function flushQueue(){
+ if(queuedSave){queuedSave=false;pendingLivePull=false;void runSync({allowUpload:true,allowCreate:true});}
+ else if(pendingLivePull){pendingLivePull=false;pullFromSignal();}
+}
+function pullFromSignal(){
+ if(!connected||document.hidden)return;
+ if(busy){pendingLivePull=true;return;}
+ void runSync({allowUpload:true});
+}
+async function liveRequest(action){
+ const res=await fetch('/api/drive-auth?action='+action,{method:'POST',credentials:'same-origin',cache:'no-store'});
+ return res.ok?res.json():null;
+}
+function signalSaved(){
+ void liveRequest('live-publish').catch(()=>{}); // Drive already saved; timer remains as fallback.
+}
+function stopLive(){
+ liveGeneration++;
+ clearTimeout(liveTimer);liveTimer=null;
+ liveStream?.close();liveStream=null;
+}
+function retryLive(ms){
+ clearTimeout(liveTimer);
+ liveTimer=setTimeout(()=>{liveTimer=null;void startLive(true);},ms);
+}
+async function startLive(renew=false){
+ if(!connected||typeof EventSource!=='function'||livePending||(!renew&&(liveStream||liveTimer)))return;
+ const generation=liveGeneration;
+ livePending=true;
+ try{
+  const lease=await liveRequest('live-subscribe');
+  if(generation!==liveGeneration||!connected)return;
+  if(!lease||!/^plans:[a-f0-9]{64}$/.test(lease.channel)||typeof lease.token!=='string'||!Number.isFinite(lease.expiresAt)){retryLive(60000);return;}
+  const url=new URL('https://main.realtime.ably.net/event-stream');
+  url.search=new URLSearchParams({v:'1.2',channels:lease.channel,accessToken:lease.token});
+  const previous=liveStream;
+  const next=new EventSource(url);
+  next.onopen=()=>{if(next===liveStream)pullFromSignal();};
+  next.onmessage=event=>{
+   if(next!==liveStream)return;
+   try{if(JSON.parse(event.data).name==='progress-changed')pullFromSignal();}catch{}
+  };
+  next.onerror=()=>{if(next===liveStream&&next.readyState===EventSource.CLOSED){liveStream=null;retryLive(5000);}};
+  liveStream=next;
+  previous?.close();
+  retryLive(Math.max(5000,lease.expiresAt-Date.now()-45000));
+ }catch{if(generation===liveGeneration&&connected)retryLive(15000);}
+ finally{livePending=false;}
+}
 async function sync({allowUpload=false,allowCreate=false}={}){
  const local=currentData();
  const found=await findFile();
@@ -70,7 +120,7 @@ async function sync({allowUpload=false,allowCreate=false}={}){
   if(baseline()?.id){setConflict('The previous Drive copy is missing. Your device copy is unchanged.');return;}
   const digest=await hash(local.payload);
   const created=await writeFile(null,local.payload);
-  remember(created,digest);synced();return;
+  remember(created,digest);synced();signalSaved();return;
  }
  const base=baseline();
  const localHash=await hash(local.payload);
@@ -89,7 +139,7 @@ async function sync({allowUpload=false,allowCreate=false}={}){
   if(!latest||versionKey(latest)!==versionKey(found)){setConflict();return;}
   if(localStorage.getItem(KEY)!==local.raw){queuedSave=true;return;}
   const updated=await writeFile(found.id,local.payload,remote.etag);
-  remember({...updated,id:found.id},localHash);synced();return;
+  remember({...updated,id:found.id},localHash);synced();signalSaved();return;
  }
  setConflict();
 }
@@ -100,7 +150,7 @@ async function runSync(options={}){
  catch(e){status(e.message,'error');}
  finally{
   setBusy(false);
-  if(queuedSave){queuedSave=false;void runSync({allowUpload:true,allowCreate:true});}
+  flushQueue();
  }
 }
 async function callAuth(action){
@@ -147,7 +197,7 @@ async function restore(){
   else if(active)await sync({allowUpload:true});
   else if(legacy)status('Reconnect Google Drive once to keep sync on after refresh.');
  }catch(e){status(e.message,'error');}
- finally{setBusy(false);lastSync=Date.now();if(queuedSave){queuedSave=false;void runSync({allowUpload:true,allowCreate:true});}}
+ finally{setBusy(false);lastSync=Date.now();if(connected)void startLive();flushQueue();}
 }
 function init(){
  const button=$('drive-menu-button'),menu=$('drive-menu');if(!button||!menu)return;
@@ -173,7 +223,7 @@ function init(){
    const {etag}=await readFile(f.id);const digest=await hash(local.payload);
    if(localStorage.getItem(KEY)!==local.raw){setConflict();return;}
    const updated=await writeFile(f.id,local.payload,etag);
-   remember({...updated,id:f.id},digest);synced('Cloud copy replaced with this device’s plans');
+   remember({...updated,id:f.id},digest);synced('Cloud copy replaced with this device’s plans');signalSaved();
   });}catch(e){status(e.message,'error');}finally{setBusy(false);}
  });
  $('drive-disconnect')?.addEventListener('click',async()=>{
@@ -183,10 +233,12 @@ function init(){
    await callAuth('disconnect');setConnection(false);localStorage.removeItem(VERSION);localStorage.removeItem(BASE);queuedSave=false;status('Drive disconnected');
   }catch(e){status(e.message,'error');}finally{setBusy(false);}
  });
- const checkOnReturn=()=>{if(connected&&!busy&&!document.hidden&&navigator.onLine&&Date.now()-lastSync>2000)void runSync({allowUpload:true});};
+ const checkOnReturn=()=>{if(connected&&!busy&&!document.hidden&&navigator.onLine&&Date.now()-lastSync>2000){void startLive();void runSync({allowUpload:true});}};
  window.addEventListener('focus',checkOnReturn);
  document.addEventListener('visibilitychange',checkOnReturn);
- window.addEventListener('online',()=>{if(connected)void runSync({allowUpload:true,allowCreate:true});});
+ window.addEventListener('online',()=>{if(connected){void startLive();void runSync({allowUpload:true,allowCreate:true});}});
+ window.addEventListener('pagehide',stopLive);
+ window.addEventListener('pageshow',()=>{if(connected){void startLive();pullFromSignal();}});
  window.setInterval(checkOnReturn,CHECK_INTERVAL_MS);
  restore();
 }
