@@ -43,6 +43,7 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   const authorized=handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:stored}});
   assert.equal(authorized.config.origin,origin);
   assert.equal(authorized.session.refresh,'test-refresh');
+  assert.match(authorized.session.clientId,/^plans-[a-f0-9]{32}$/);
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'attacker.example',cookie:stored}}),null);
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:'__Host-plans-drive-session=corrupt'}}),null);
   response={access_token:'test-access',expires_in:3600};
