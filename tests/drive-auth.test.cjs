@@ -40,6 +40,11 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   for(const flag of ['HttpOnly','Secure','SameSite=Lax','Max-Age='])assert.ok(session.includes(flag));
   assert.ok(!session.includes('test-refresh'));
   const stored=session.split(';')[0];
+  const authorized=handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:stored}});
+  assert.equal(authorized.config.origin,origin);
+  assert.equal(authorized.session.refresh,'test-refresh');
+  assert.equal(handler.getAuthorizedDriveSession({headers:{host:'attacker.example',cookie:stored}}),null);
+  assert.equal(handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:'__Host-plans-drive-session=corrupt'}}),null);
   response={access_token:'test-access',expires_in:3600};
   const restored=await request('token',{cookie:stored});
   assert.equal(restored.headers['Cache-Control'],'no-store');
