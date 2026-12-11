@@ -93,7 +93,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const context=await browser.newContext({viewport:{width:390,height:844}});
    const page=await context.newPage();
    livePages.push(page);
-   const state={offline:false};
+   const state={offline:false,staleList:null,directReads:0};
    await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
    await page.route('**/api/ably-token*',route=>route.fulfill({status:200,json:{token:'test.jwt.signature',channel:'plans:'+'a'.repeat(64)}}));
    await page.route('**/api/ably-publish',async route=>{
@@ -110,8 +110,13 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    await page.route('https://www.googleapis.com/drive/v3/**',route=>{
     if(state.offline)return route.abort();
     const meta={id:'shared-file',version:String(version)};
-    if(route.request().url().includes('alt=media'))return route.fulfill({headers:{etag:'"'+version+'"'},json:cloud});
-    return route.fulfill({json:{files:cloud?[meta]:[]}});
+    const address=new URL(route.request().url());
+    if(address.searchParams.get('alt')==='media')return route.fulfill({headers:{etag:'"'+version+'"'},json:cloud});
+    if(address.pathname.endsWith('/shared-file')){
+     state.directReads++;
+     return route.fulfill({json:{...meta,name:'plans-sync-v1.json',trashed:false}});
+    }
+    return route.fulfill({json:{files:cloud?[{...meta,version:state.staleList??meta.version}]:[]}});
    });
    await page.route('https://www.googleapis.com/upload/drive/v3/**',route=>{
     if(state.offline)return route.abort();
@@ -141,11 +146,15 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await second.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   assert.equal(await second.task(0).isChecked(),true,'fresh device pulls automatically');
   assert.equal(writes,2,'a clean device never overwrites newer progress');
+  second.state.staleList=String(version);
+  const directBefore=second.state.directReads;
   await first.task(1).check();
   await first.ready();
   assert.equal(writes,3);
   await second.page.waitForFunction(()=>document.querySelectorAll('[data-task]')[1]?.checked===true,undefined,{timeout:4000});
   assert.equal(await second.task(1).isChecked(),true,'an Ably notification updates the open device immediately');
+  assert.ok(second.state.directReads>directBefore,'Ably pulls by file ID even while the file list is stale');
+  second.state.staleList=null;
   await second.page.clock.fastForward(16000);
   await second.ready();
   assert.equal(await second.task(1).isChecked(),true,'an open device pulls without Refresh or Sync now');

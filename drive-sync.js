@@ -16,7 +16,19 @@ function setConnection(value){
 const headers=()=>({Authorization:'Bearer '+accessToken});
 async function api(url,options={}){const r=await fetch('https://www.googleapis.com/drive/v3/'+url,{...options,headers:{...headers(),...(options.headers||{})}});if(!r.ok)throw new Error('Google Drive request failed ('+r.status+').');return r.status===204?null:r.json();}
 async function findFile(){const q=encodeURIComponent("name='"+FILE_NAME+"' and 'appDataFolder' in parents and trashed=false");const data=await api('files?q='+q+'&spaces=appDataFolder&fields=files(id,name,modifiedTime,version)');if(data.files?.length>1)throw new Error('More than one cloud copy exists. No plans were changed.');return data.files?.[0]||null;}
-async function readFile(id){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:headers()});if(!r.ok)throw new Error('Could not download your cloud copy.');return {payload:normalize(await r.json()),etag:r.headers.get('etag')};}
+// An open device already knows the file ID. Consult the file itself when Ably
+// signals a save rather than waiting for Drive's filename search to reflect it.
+async function findSignaledFile(previous){
+ if(previous?.id){
+  const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(previous.id)+'?fields=id,name,trashed,version,modifiedTime',{headers:headers(),cache:'no-store'});
+  if(r.ok){
+   const file=await r.json();
+   if(file.id===previous.id&&file.name===FILE_NAME&&file.trashed===false&&typeof file.version==='string')return file;
+  }else if(r.status!==404&&r.status!==410)throw new Error('Google Drive request failed ('+r.status+').');
+ }
+ return findFile();
+}
+async function readFile(id){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:headers(),cache:'no-store'});if(!r.ok)throw new Error('Could not download your cloud copy.');return {payload:normalize(await r.json()),etag:r.headers.get('etag')};}
 async function writeFile(id,payload,etag){
  const boundary='plans_sync_boundary_'+Math.random().toString(36).slice(2);
  const metadata=JSON.stringify({name:FILE_NAME,mimeType:'application/json',...(id?{}:{parents:['appDataFolder']})});
@@ -66,7 +78,7 @@ async function notifyRealtime(){
 }
 function flushQueue(){
  if(queuedSave){queuedSave=false;void runSync({allowUpload:true,allowCreate:true});return;}
- if(queuedPull){queuedPull=false;void runSync({allowUpload:false});}
+ if(queuedPull){queuedPull=false;void runSync({allowUpload:false,livePull:true});}
 }
 function useRemote(file,remote,expected,digest){
  if(!window.PlansDriveView?.canApply()||scoped.getItem(KEY)!==expected){
@@ -76,16 +88,16 @@ function useRemote(file,remote,expected,digest){
  window.PlansDriveView.apply();
  remember(file,digest);synced('Latest progress loaded from Google Drive.');
 }
-async function sync({allowUpload=false,allowCreate=false}={}){
+async function sync({allowUpload=false,allowCreate=false,livePull=false}={}){
  const local=currentData();
- const [found,localHash]=await Promise.all([findFile(),hash(local.payload)]);
+ const base=baseline();
+ const [found,localHash]=await Promise.all([livePull?findSignaledFile(base):findFile(),hash(local.payload)]);
  if(!found){
   if(!allowCreate){status('Google Drive connected','ok');return;}
   if(baseline()?.id){setConflict('The previous Drive copy is missing. Your device copy is unchanged.');return;}
   const created=await writeFile(null,local.payload);
   remember(created,localHash);synced();notifyRealtime();return;
  }
- const base=baseline();
  if(base?.version===versionKey(found)&&base.digest===localHash&&scoped.getItem(KEY)===local.raw){synced();return;}
  const remote=await readFile(found.id);
  const remoteHash=await hash(remote.payload);
@@ -198,7 +210,7 @@ function init(){
 }
 window.PlansDriveSync={
  onLocalSave(){if(connected)void runSync({allowUpload:true,allowCreate:true});},
- onRemoteUpdate(){if(connected)void runSync({allowUpload:false});}
+ onRemoteUpdate(){if(connected)void runSync({allowUpload:false,livePull:true});}
 };
 window.PlansAccount.ready.then(ok=>{if(ok)init();});
 })();
