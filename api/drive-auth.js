@@ -47,6 +47,16 @@ async function token(config, params) {
   });
   return { ok: result.ok, data: await result.json() };
 }
+async function drivePermissionId(accessToken) {
+  if (typeof accessToken !== 'string' || !accessToken) return null;
+  const result = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)', {
+    headers: { Authorization: 'Bearer ' + accessToken },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!result.ok) return null;
+  const id = (await result.json()).user?.permissionId;
+  return typeof id === 'string' && id ? id : null;
+}
 function equal(a, b) {
   const left = Buffer.from(a || ''), right = Buffer.from(b || '');
   return left.length === right.length && timingSafeEqual(left, right);
@@ -83,8 +93,11 @@ module.exports = async function driveAuth(req, res) {
       if (!result.ok || !result.data.refresh_token || !result.data.scope?.split(' ').includes(SCOPE)) {
         return redirect('/?drive=not-connected', [expiredFlow]);
       }
+      const permissionId = await drivePermissionId(result.data.access_token);
+      if (!permissionId) return redirect('/?drive=not-connected', [expiredFlow]);
+      const accountKey = createHmac('sha256', config.key).update('plans-account:' + config.origin + ':' + permissionId).digest('hex');
       const ttl = Math.min(90 * DAY, Number(result.data.refresh_token_expires_in) || 90 * DAY);
-      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
+      return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, accountKey, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
     } catch { return redirect('/?drive=unavailable', [expiredFlow]); }
   }
 
@@ -103,6 +116,11 @@ module.exports = async function driveAuth(req, res) {
     res.setHeader('Set-Cookie', [expiredFlow, expiredSession, expiredLive]);
     return send(200, { connected: false });
   }
+  if (action === 'session') {
+    const current = read(config, req, SESSION);
+    if (typeof current?.accountKey !== 'string' || !/^[a-f0-9]{64}$/.test(current.accountKey)) return send(401, { error: 'not_connected' });
+    return send(200, { accountKey: current.accountKey });
+  }
   if (action !== 'token') return send(404, { error: 'unknown_action' });
   const session = read(config, req, SESSION);
   if (!session) return send(401, { error: 'not_connected' });
@@ -118,9 +136,9 @@ module.exports = async function driveAuth(req, res) {
     if (result.data.refresh_token) {
       const ttl = Math.max(1, Math.floor((session.exp - Date.now()) / 1000));
       const clientId = session.clientId || ('plans-' + createHash('sha256').update('plans-device:' + session.refresh).digest('hex').slice(0, 32));
-      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token, clientId }, ttl));
+      res.setHeader('Set-Cookie', issue(config, SESSION, { refresh: result.data.refresh_token, accountKey: session.accountKey, clientId }, ttl));
     }
-    return send(200, { accessToken: result.data.access_token, expiresIn: result.data.expires_in });
+    return send(200, { accessToken: result.data.access_token, expiresIn: result.data.expires_in, accountKey: session.accountKey });
   } catch { return send(502, { error: 'temporarily_unavailable' }); }
 };
 
@@ -164,6 +182,7 @@ module.exports.getRealtimeContext = async function (req, res) {
       const ttl = Math.max(1, Math.floor((auth.session.exp - Date.now()) / 1000));
       cookies.push(issue(auth.config, SESSION, {
         refresh,
+        accountKey: auth.session.accountKey,
         clientId: auth.session.clientId,
       }, ttl));
     }

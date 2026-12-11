@@ -90,7 +90,7 @@ const planIcon=p=>p.id==='ai'?icons.ai:Object.hasOwn(icons,p.category)?icons[p.c
 let plans, editing=null, returnHash='', draftDirty=false;
 let snapshot,storageOK=true,unsaved=false,returnFocus=null;
 function notify(message){$('status').textContent=tr(message);}
-function storageObject(){try{return window.localStorage;}catch{return null;}}
+function storageObject(){return window.PlansAccount.store;}
 function renderStorage(){
  storageOK=snapshot.state==='ready';
  $('storage-warning').classList.toggle('hidden',storageOK);
@@ -104,7 +104,8 @@ function savedNotice(message){notify(save()?message:'Changes are available for t
 $('storage-retry').onclick=()=>{savedNotice('Plan saved.');if(activeView==='detail'){const p=plans.find(x=>x.id===location.hash.slice(1));if(p)updateProgress(p);}};
 $('storage-reload').onclick=()=>{if((unsaved||draftDirty)&&!ask('Discard unsaved changes?'))return;unsaved=false;draftDirty=false;location.reload();};
 window.addEventListener('storage',event=>{
- if(event.key!==KEY&&event.key!==null)return;
+ if(!snapshot)return;
+ if(event.key!==window.PlansAccount.key(KEY)&&event.key!==null)return;
  try{if(storageObject()?.getItem(KEY)===snapshot.raw)return;}catch{}
  snapshot={...snapshot,state:'conflict'};renderStorage();
  if(activeView==='detail'){const p=plans.find(x=>x.id===location.hash.slice(1));if(p)updateProgress(p);}
@@ -123,7 +124,7 @@ function openEditor(p){returnFocus=p?{detail:p.id}:{control:'new-plan'};editing=
 function closeEditor(){if(draftDirty&&!ask('Discard unsaved changes?'))return;draftDirty=false;editing=null;if(location.hash!==returnHash){location.hash=returnHash;}else route();}
 $('plan-form').oninput=()=>{draftDirty=true;};$('add-phase').onclick=()=>{addPhase();draftDirty=true;$('phase-list').lastElementChild.querySelector('input').focus();};$('cancel').onclick=closeEditor;$('cancel-top').onclick=closeEditor;
 $('plan-form').onsubmit=e=>{e.preventDefault();const p={id:editing?.id||uid(),title:$('plan-title').value,category:categoryValue($('plan-category').value),description:$('plan-description').value,intro:$('plan-intro').value,duration:$('plan-duration').value,link:$('plan-link').value,unit:editing?.unit||'tasks',phases:[...$('phase-list').children].map(ph=>({id:ph.dataset.id,title:ph.querySelector('.phase-title').value,time:ph.querySelector('.phase-time').value,practice:ph.querySelector('.phase-practice').value,tasks:[...ph.querySelector('.task-list').children].map(t=>({id:t.dataset.id,title:t.querySelector('.task-title').value,description:t.querySelector('.task-description').value,resourceUrl:t.dataset.resourceUrl||'',done:t.dataset.done==='true'}))}))};try{const next=editing?plans.map(x=>x.id===p.id?p:x):[...plans,p];plans=validate(next);savedNotice('Plan saved.');draftDirty=false;editing=null;if(location.hash==='#'+p.id)route();else location.hash=p.id;}catch(err){$('form-error').textContent=tr(err.message);}};
-function route({preserveFocus=false}={}){if(!$('editor').classList.contains('hidden')&&draftDirty){if(!ask('Discard unsaved changes?')){history.replaceState(null,'',returnHash||location.pathname+location.search);return;}draftDirty=false;}editing=null;const p=plans.find(x=>x.id===location.hash.slice(1));const previous=activeView;if(p){renderDetail(p);if(previous==='editor'&&returnFocus?.detail===p.id){$('edit-plan').focus({preventScroll:true});returnFocus=null;}}else{show('home');renderCards();if(previous!=='home'&&!preserveFocus){const target=returnFocus?.plan?Array.from($('cards').querySelectorAll('[data-plan]')).find(b=>b.dataset.plan===returnFocus.plan):returnFocus?.control?$(returnFocus.control):null;(target||$('home-title')).focus({preventScroll:true});returnFocus=null;}}if(!preserveFocus)window.scrollTo(0,0);}
+function route({preserveFocus=false}={}){if(!plans)return;if(!$('editor').classList.contains('hidden')&&draftDirty){if(!ask('Discard unsaved changes?')){history.replaceState(null,'',returnHash||location.pathname+location.search);return;}draftDirty=false;}editing=null;const p=plans.find(x=>x.id===location.hash.slice(1));const previous=activeView;if(p){renderDetail(p);if(previous==='editor'&&returnFocus?.detail===p.id){$('edit-plan').focus({preventScroll:true});returnFocus=null;}}else{show('home');renderCards();if(previous!=='home'&&!preserveFocus){const target=returnFocus?.plan?Array.from($('cards').querySelectorAll('[data-plan]')).find(b=>b.dataset.plan===returnFocus.plan):returnFocus?.control?$(returnFocus.control):null;(target||$('home-title')).focus({preventScroll:true});returnFocus=null;}}if(!preserveFocus)window.scrollTo(0,0);}
 // The brand always returns to home without reloading or losing a draft silently.
 $('home-link').onclick=event=>{
   event.preventDefault();
@@ -218,7 +219,8 @@ languageSwitch.addEventListener('lostpointercapture',event=>{
   if(event.target===languageSwitch&&languageSwipe?.id===event.pointerId)clearLanguageSwipe();
 });
 window.addEventListener('blur',clearLanguageSwipe);
-window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();plans=load();if(snapshot.state==='ready')save();route();document.documentElement.removeAttribute('data-language-pending');document.documentElement.removeAttribute('data-initial-language');
+window.addEventListener('hashchange',route);window.addEventListener('beforeunload',e=>{if(draftDirty||unsaved){e.preventDefault();e.returnValue='';}});setupCategoryDropdown();applyLanguage();document.documentElement.removeAttribute('data-language-pending');document.documentElement.removeAttribute('data-initial-language');
+window.PlansAccount.ready.then(ok=>{if(!ok)return;plans=load();if(snapshot.state==='ready')save();route();window.PlansAccount.reveal();});
 window.PlansDriveView={
  translate:tr,
  confirm:ask,

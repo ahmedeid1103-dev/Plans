@@ -10,9 +10,10 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   Object.assign(process.env,{PLANS_DRIVE_ORIGIN:origin,PLANS_DRIVE_SESSION_KEY:Buffer.alloc(32,1).toString('base64url'),
     GOOGLE_DRIVE_CLIENT_ID:'test-client',GOOGLE_DRIVE_CLIENT_SECRET:'test-only'});
   const calls=[];
-  let response={refresh_token:'test-refresh',scope:'https://www.googleapis.com/auth/drive.appdata'};
+  let response={access_token:'initial-access',refresh_token:'test-refresh',scope:'https://www.googleapis.com/auth/drive.appdata'};
   let responseStatus=200;
   global.fetch=async(url,options)=>{
+    if(url.includes('/drive/v3/about'))return new Response(JSON.stringify({user:{permissionId:'test-account'}}));
     assert.equal(url,'https://oauth2.googleapis.com/token');
     calls.push(options.body);
     return new Response(JSON.stringify(response),{status:responseStatus});
@@ -24,6 +25,7 @@ test('Google consent, protected session restore, expiry and disconnect', async t
     return res;
   }
   assert.equal((await request('token')).statusCode,401);
+  assert.equal((await request('session')).statusCode,401);
   assert.equal((await request('connect',{from:'https://other.example'})).statusCode,403);
   const start=await request('connect');
   const link=new URL(JSON.parse(start.body).url);
@@ -46,10 +48,12 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   assert.match(authorized.session.clientId,/^plans-[a-f0-9]{32}$/);
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'attacker.example',cookie:stored}}),null);
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:'__Host-plans-drive-session=corrupt'}}),null);
+  const identity=JSON.parse((await request('session',{cookie:stored})).body);
+  assert.match(identity.accountKey,/^[a-f0-9]{64}$/);
   response={access_token:'test-access',expires_in:3600};
   const restored=await request('token',{cookie:stored});
   assert.equal(restored.headers['Cache-Control'],'no-store');
-  assert.deepEqual(JSON.parse(restored.body),{accessToken:'test-access',expiresIn:3600});
+  assert.deepEqual(JSON.parse(restored.body),{accessToken:'test-access',expiresIn:3600,accountKey:identity.accountKey});
   assert.equal(calls[1].get('refresh_token'),'test-refresh');
   assert.equal((await request('token',{cookie:'__Host-plans-drive-session=corrupt'})).statusCode,401);
   responseStatus=503;response={error:'temporarily_unavailable'};
@@ -90,6 +94,7 @@ test('realtime channels are stable per Google Drive owner and cached per device 
       const grant = options.body.get('grant_type');
       if (grant === 'authorization_code') {
         return new Response(JSON.stringify({
+          access_token: 'access-' + options.body.get('code'),
           refresh_token: options.body.get('code'),
           scope: 'https://www.googleapis.com/auth/drive.appdata',
         }));
@@ -167,5 +172,8 @@ test('realtime channels are stable per Google Drive owner and cached per device 
   assert.equal(second.channel, first.channel, 'separate devices using the same Google account share one channel');
   assert.notEqual(other.channel, first.channel, 'a different Google account receives a different channel');
   assert.equal(tokenCalls, 3);
-  assert.equal(accountCalls, 3);
+  assert.equal(accountCalls, 6);
+  const sessionKey=async cookie=>JSON.parse((await request('session',{cookie})).body).accountKey;
+  assert.equal(await sessionKey(firstDevice),await sessionKey(secondDevice));
+  assert.notEqual(await sessionKey(firstDevice),await sessionKey(otherAccount));
 });

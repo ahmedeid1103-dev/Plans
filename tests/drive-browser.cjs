@@ -44,7 +44,8 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
     assert.equal(route.request().method(),'POST');
-    if(action==='token'){restores++;return route.fulfill({status:active?200:401,json:active?{accessToken:'mock-short-token',expiresIn:3600}:{error:'not_connected'}});}
+    if(action==='session')return route.fulfill({status:active?200:401,json:active?{accountKey:'a'.repeat(64)}:{error:'not_connected'}});
+    if(action==='token'){restores++;return route.fulfill({status:active?200:401,json:active?{accessToken:'mock-short-token',expiresIn:3600,accountKey:'a'.repeat(64)}:{error:'not_connected'}});}
     if(action==='disconnect'){active=false;return route.fulfill({json:{connected:false}});}
     prompts++;return route.abort();
    });
@@ -52,7 +53,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    await page.route('https://www.googleapis.com/upload/drive/v3/**',route=>route.fulfill({json:{id:'f1',version:'4'}}));
    await page.route('https://accounts.google.com/**',route=>{prompts++;return route.abort();});
    await page.goto('http://127.0.0.1:'+server.address().port);
-   const enabled=()=>page.waitForFunction(()=>document.getElementById('drive-connect')?.disabled===false);
+   const enabled=()=>page.waitForFunction(()=>!document.getElementById('plans-shell').hidden&&document.getElementById('drive-sync-now')?.disabled===false);
    for(let i=0;i<3;i++){
     await enabled();
     assert.equal(await page.locator('#drive-status').getAttribute('data-state'),'ok');
@@ -71,23 +72,17 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const after=await drive.boundingBox();
    assert.equal(before.x,after.x);
    await drive.click();
-   assert.equal(await page.locator('#drive-connect').isHidden(),true);
    assert.equal(await page.locator('#drive-sync-now').isVisible(),true);
    assert.equal(await page.locator('#drive-auto-note').isVisible(),true);
    assert.match(await page.locator('#drive-auto-note').innerText(),/بيتزامن/);
    assert.equal(await page.locator('#drive-use-cloud').isHidden(),true);
    assert.equal(await page.locator('#drive-overwrite-cloud').isHidden(),true);
    await page.locator('#drive-disconnect').click();
-   await enabled();
+   await page.locator('#plans-google-login').waitFor();
    await page.reload();
-   await enabled();
+   await page.locator('#plans-google-login').waitFor();
    assert.equal(prompts,0);
-   assert.notEqual(await page.locator('#drive-status').getAttribute('data-state'),'ok');
-   await drive.click();
-   assert.equal(await page.locator('#drive-connect').isVisible(),true);
-   assert.equal(await page.locator('#drive-sync-now').isHidden(),true);
-   assert.equal(await page.locator('#drive-auto-note').isHidden(),true);
-   assert.equal(await page.locator('#drive-realtime-status').isHidden(),true);
+   assert.equal(await page.locator('#plans-shell').isHidden(),true);
    assert.equal(await page.evaluate(()=>Object.values(localStorage).some(x=>x.includes('mock-short-token'))),false);
    await page.close();
   }
@@ -108,8 +103,9 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    });
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
+    if(action==='session')return route.fulfill({json:{accountKey:'a'.repeat(64)}});
     if(action!=='token'){authRedirects++;return route.abort();}
-    return route.fulfill({json:{accessToken:'device-token',expiresIn:3600}});
+    return route.fulfill({json:{accessToken:'device-token',expiresIn:3600,accountKey:'a'.repeat(64)}});
    });
    await page.route('https://www.googleapis.com/drive/v3/**',route=>{
     if(state.offline)return route.abort();
@@ -126,7 +122,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     cloud=JSON.parse(m[1]);writes++;version++;
     return route.fulfill({json:{id:'shared-file',version:String(version)}});
    });
-   const ready=()=>page.waitForFunction(()=>!document.getElementById('drive-connect').disabled);
+   const ready=()=>page.waitForFunction(()=>!document.getElementById('plans-shell').hidden&&!document.getElementById('drive-sync-now').disabled);
    const task=n=>page.locator('[data-task]').nth(n);
    return {page,state,ready,task};
   };

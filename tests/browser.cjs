@@ -3,11 +3,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','nextjs-plan.js','i18n.js','model.js','locale.js','views.js','ably-sync.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
+const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-auth?')){const action=new URL(req.url,'http://localhost').searchParams.get('action');res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(action==='session'?{accountKey:'a'.repeat(64)}:{accountKey:'a'.repeat(64),accessToken:'test-access',expiresIn:3600}));}const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','nextjs-plan.js','i18n.js','model.js','locale.js','views.js','plans-auth.js','ably-sync.js','drive-sync.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,headless:true,args:['--no-sandbox']});
  let count=0;const report=name=>{count++;console.log('PASS '+name);};
  try{
   const startupContext=await browser.newContext({viewport:{width:320,height:812}});
@@ -32,9 +32,9 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
    assert.equal(beforeApp.pending,'true','the untranslated shell remains hidden during initialization');
    assert.equal(beforeApp.initial,'ar');
    assert.equal(beforeApp.visibility,'hidden','English HTML cannot flash before Arabic rendering');
-   assert.equal(beforeApp.controlWidth,80,'language switch retains its fixed width');
+   assert.equal(beforeApp.controlWidth,0,'private shell is hidden during auth startup');
    assert.ok(beforeApp.controlX>=0&&beforeApp.controlRight<=beforeApp.viewportWidth,'language switch fits the 320px viewport');
-   assert.ok(Math.abs(beforeApp.thumbCenter-beforeApp.arabicCenter)<1,'Arabic indicator is aligned before app.js without animation');
+
    assert.equal(await startup.locator('html').getAttribute('lang'),'ar');
    assert.equal(await startup.locator('html').getAttribute('dir'),'rtl');
    assert.equal(await startup.locator('#language [data-language="ar"]').getAttribute('aria-pressed'),'true');
@@ -161,7 +161,7 @@ const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slic
   const progress=await p.locator('.progress-panel').boundingBox(),phase=await p.locator('#detail-content article').first().boundingBox(),routine=await p.locator('.secondary-panel').first().boundingBox();assert.ok(progress.y<phase.y&&routine.y>phase.y);report('mobile task-first layout');
   await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();assert.equal(await p.evaluate(()=>document.activeElement.dataset.plan),'ai');report('keyboard focus restored');
   await p.click('#new-plan');await p.fill('#plan-title','AI Learning Roadmap');await p.fill('#plan-description','Custom test');await p.locator('#category-trigger').focus();await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.dataset.category),'Learning');assert.deepEqual(await p.locator('.category-option').evaluateAll(os=>os.map(o=>o.dataset.category)),['Learning','Personal','Work']);await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.dataset.category),'Personal');await p.keyboard.press('Enter');assert.equal(await p.inputValue('#plan-category'),'Personal');await p.locator('.phase-title').fill('Phase one');await p.locator('.task-title').fill('Task one');
-  await p.click('#language [aria-pressed="false"]');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');assert.equal(await p.inputValue('#plan-category'),'Personal');assert.equal(await p.locator('#category-current').innerText(),'شخصي');assert.equal(await p.locator('[data-category="Personal"] .category-option-label').textContent().then(value=>value.trim()),'شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('plans-app-v1')).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
+  await p.click('#language [aria-pressed="false"]');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');assert.equal(await p.inputValue('#plan-category'),'Personal');assert.equal(await p.locator('#category-current').innerText(),'شخصي');assert.equal(await p.locator('[data-category="Personal"] .category-option-label').textContent().then(value=>value.trim()),'شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem(('plans-account:'+'a'.repeat(64)+':plans-app-v1'))).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
   await p.locator('#more-actions summary').click();await p.keyboard.press('Escape');assert.equal(await p.locator('#more-actions').getAttribute('open'),null);await p.locator('#more-actions summary').click();await p.click('#duplicate-plan');await p.waitForFunction(()=>document.querySelector('#detail-title')?.textContent.includes('(copy)'));report('more actions and duplicate');
   await p.locator('#more-actions summary').click();await p.click('#delete-plan');await p.locator('#home-title').waitFor();assert.equal(await p.locator('.plan').count(),3);report('delete confirmation');
   // Cover the responsive breakpoints, both languages and all primary screens.
