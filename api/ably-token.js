@@ -50,5 +50,5 @@ module.exports = async function ablyToken(req, res) {
   const unsigned = encodedHeader + '.' + encodedClaims;
   const signature = createHmac('sha256', keySecret).update(unsigned).digest('base64url');
 
-  return send(res, 200, unsigned + '.' + signature, 'application/jwt');
+  return send(res, 200, { token: unsigned + '.' + signature, channel: realtime.channel });
 };
