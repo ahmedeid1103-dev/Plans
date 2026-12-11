@@ -100,11 +100,11 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    livePages.push(page);
    const state={offline:false};
    await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
-   await page.route('**/api/ably-token',route=>route.fulfill({status:200,contentType:'application/jwt',body:'test.jwt.signature'}));
+   await page.route('**/api/ably-token*',route=>route.fulfill({status:200,contentType:'application/jwt',body:'test.jwt.signature'}));
    await page.route('**/api/ably-publish',async route=>{
     assert.ok(cloud,'Ably only notifies after the Drive copy has been written');
     await route.fulfill({status:204,body:''});
-    await Promise.all(livePages.map(target=>target.evaluate(()=>window.__emitAblyMessage?.())));
+    await Promise.all(livePages.map(async target=>{try{await target.evaluate(()=>window.__emitAblyMessage?.());}catch{}}));
    });
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
