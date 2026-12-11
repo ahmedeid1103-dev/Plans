@@ -32,6 +32,8 @@ button.addEventListener('click',async()=>{
   location.assign(target.href);
  }catch{fail(unavailable);button.disabled=false;}
 });
+// Start Drive's token exchange while the browser verifies its local account.
+let initialToken=request('token').catch(()=>null);
 const ready=(async()=>{
  try{
   const response=await request('session');
@@ -57,7 +59,7 @@ const key=name=>{
  return 'plans-account:'+account+':'+name;
 };
 window.PlansAccount={
- ready,key,announce, matches:value=>value===account&&account!==null,
+ ready,key,announce, takeInitialToken(){const response=initialToken;initialToken=null;return response;},matches:value=>value===account&&account!==null,
  store:{getItem:name=>localStorage.getItem(key(name)),setItem:(name,value)=>localStorage.setItem(key(name),value),removeItem:name=>localStorage.removeItem(key(name))},
  reveal(){if(account)shell.hidden=false;},
  lock(){account=null;fail(ar?'سجّل دخولك مرة تانية.':'Please sign in again.');}

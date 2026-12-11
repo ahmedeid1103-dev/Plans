@@ -3,6 +3,7 @@ const FILE_NAME='plans-sync-v1.json', KEY='plans-app-v1', VERSION='plans-drive-r
 const CHECK_INTERVAL_MS=15000;
 const scoped=window.PlansAccount.store;
 const $=id=>document.getElementById(id);
+let startupToken=window.PlansAccount.takeInitialToken();
 let accessToken=null, tokenUntil=0, pendingToken=null, busy=false, connected=false, queuedSave=false, queuedPull=false, lastSync=0;
 const status=(message,state='')=>{const el=$('drive-status');if(el){el.textContent=window.PlansDriveView?.translate(message)||message;el.dataset.state=state;}};
 const setBusy=value=>{busy=value;for(const id of ['drive-sync-now','drive-disconnect','drive-use-cloud','drive-overwrite-cloud']){const b=$(id);if(b)b.disabled=value;}};
@@ -28,7 +29,7 @@ async function findSignaledFile(previous){
  }
  return findFile();
 }
-async function readFile(id){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:headers(),cache:'no-store'});if(!r.ok)throw new Error('Could not download your cloud copy.');return {payload:normalize(await r.json()),etag:r.headers.get('etag')};}
+async function readFile(id,{allowMissing=false}={}){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:headers(),cache:'no-store'});if(allowMissing&&(r.status===404||r.status===410))return null;if(!r.ok)throw new Error('Could not download your cloud copy.');return {payload:normalize(await r.json()),etag:r.headers.get('etag')};}
 async function writeFile(id,payload,etag){
  const boundary='plans_sync_boundary_'+Math.random().toString(36).slice(2);
  const metadata=JSON.stringify({name:FILE_NAME,mimeType:'application/json',...(id?{}:{parents:['appDataFolder']})});
@@ -57,8 +58,9 @@ function baseline(){
  try{return JSON.parse(scoped.getItem(BASE)||'null');}catch{return null;}
 }
 function remember(file,digest){
- scoped.setItem(BASE,JSON.stringify({id:file.id,version:versionKey(file),digest}));
- scoped.setItem(VERSION,versionKey(file));
+ const version=file.version==null?null:versionKey(file);
+ scoped.setItem(BASE,JSON.stringify({id:file.id,version,digest}));
+ if(version===null)scoped.removeItem(VERSION);else scoped.setItem(VERSION,version);
 }
 function setConflict(message){
  status(message||'Your device and Google Drive have different progress. Neither copy was replaced.','conflict');
@@ -88,10 +90,28 @@ function useRemote(file,remote,expected,digest){
  window.PlansDriveView.apply();
  remember(file,digest);synced('Latest progress loaded from Google Drive.');
 }
-async function sync({allowUpload=false,allowCreate=false,livePull=false}={}){
+async function sync({allowUpload=false,allowCreate=false,livePull=false,warmRestore=false}={}){
  const local=currentData();
  const base=baseline();
- const [found,localHash]=await Promise.all([livePull?findSignaledFile(base):findFile(),hash(local.payload)]);
+ const localDigest=hash(local.payload);
+ let localHash;
+ if((livePull||warmRestore)&&base?.id&&window.PlansDriveView?.canApply()){
+  localHash=await localDigest;
+  // Only known-clean data can take the one-request path. Edits and uploads
+  // still use the full version and conflict checks.
+  if(base.digest===localHash){
+   const current=await readFile(base.id,{allowMissing:true});
+   if(current){
+    const digest=await hash(current.payload);
+    if(scoped.getItem(KEY)!==local.raw){queuedSave=true;return;}
+    if(digest!==localHash)useRemote({id:base.id},current.payload,local.raw,digest);
+    else synced();
+    return;
+   }
+  }
+ }
+ const [found,verifiedHash]=await Promise.all([livePull?findSignaledFile(base):findFile(),localDigest]);
+ localHash=verifiedHash;
  if(!found){
   if(!allowCreate){status('Google Drive connected','ok');return;}
   if(baseline()?.id){setConflict('The previous Drive copy is missing. Your device copy is unchanged.');return;}
@@ -128,7 +148,9 @@ async function runSync(options={}){
  }
 }
 async function callAuth(action){
- const response=await fetch('/api/drive-auth?action='+action,{method:'POST',credentials:'same-origin',cache:'no-store'});
+ const initial=action==='token'?startupToken:null;
+ if(initial)startupToken=null;
+ const response=(initial?await initial:null)||await fetch('/api/drive-auth?action='+action,{method:'POST',credentials:'same-origin',cache:'no-store'});
  const payload=await response.json().catch(()=>({}));
  if(response.status===401){setConnection(false);window.PlansAccount.lock();return null;}
  if(response.status===503)throw new Error('Google Drive sync is not configured.');
@@ -162,7 +184,7 @@ async function restore(){
   if(outcome==='connected'&&active)await sync({allowUpload:true,allowCreate:true});
   else if(outcome==='not-connected')status('Google Drive connection was not completed.','error');
   else if(outcome==='unavailable')status('Google Drive sync is temporarily unavailable.','error');
-  else if(active)await sync({allowUpload:true});
+  else if(active)await sync({allowUpload:true,warmRestore:true});
 
  }catch(e){status(e.message,'error');}
  finally{setBusy(false);lastSync=Date.now();flushQueue();}
