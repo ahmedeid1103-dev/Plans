@@ -6,7 +6,8 @@ const status=(message,state='')=>{const el=$('drive-status');if(el){el.textConte
 const setBusy=value=>{busy=value;for(const id of ['drive-sync-now','drive-connect','drive-disconnect','drive-use-cloud','drive-overwrite-cloud']){const b=$(id);if(b)b.disabled=value;}};
 function setConnection(value){
  connected=value;
- $('drive-connect').textContent=value?'Google Drive connected':'Connect Google Drive';
+ $('drive-connect')?.classList.toggle('hidden',value);
+ for(const id of ['drive-auto-note','drive-sync-now','drive-disconnect'])$(id)?.classList.toggle('hidden',!value);
  if(!value){accessToken=null;tokenUntil=0;$('drive-conflict-actions')?.classList.add('hidden');}
 }
 const headers=()=>({Authorization:'Bearer '+accessToken});
@@ -45,12 +46,12 @@ function remember(file,digest){
  localStorage.setItem(VERSION,versionKey(file));
 }
 function setConflict(message){
- status(message||'Your device and Google Drive have different progress. Choose which copy to keep.','conflict');
+ status(message||'Your device and Google Drive have different progress. Neither copy was replaced.','conflict');
  $('drive-conflict-actions')?.classList.remove('hidden');
 }
 function synced(message){
  $('drive-conflict-actions')?.classList.add('hidden');
- status(message||'Synced to Google Drive','ok');
+ status(message||'All changes synced','ok');
 }
 function useRemote(file,remote,expected,digest){
  if(!window.PlansDriveView?.canApply()||localStorage.getItem(KEY)!==expected){
