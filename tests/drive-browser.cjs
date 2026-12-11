@@ -25,6 +25,7 @@ const { join }=require('node:path');
     assert.equal(route.request().method(),'POST');
     if(action==='token'){restores++;return route.fulfill({status:active?200:401,json:active?{accessToken:'mock-short-token',expiresIn:3600}:{error:'not_connected'}});}
     if(action==='disconnect'){active=false;return route.fulfill({json:{connected:false}});}
+    if(action.startsWith('live-'))return route.fulfill({status:503,json:{error:'live_not_configured'}});
     prompts++;return route.abort();
    });
    await page.route('https://www.googleapis.com/drive/v3/**',route=>route.fulfill({json:{files:[]}}));
@@ -76,6 +77,7 @@ const { join }=require('node:path');
    const state={offline:false};
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
+    if(action.startsWith('live-'))return route.fulfill({status:503,json:{error:'live_not_configured'}});
     if(action!=='token'){authRedirects++;return route.abort();}
     return route.fulfill({json:{accessToken:'device-token',expiresIn:3600}});
    });
@@ -153,6 +155,64 @@ const { join }=require('node:path');
   assert.equal(writes,5);
   assert.equal(authRedirects,0);
   console.log('Cross-device progress checks passed: first load, foreground auto-refresh, draft safety and divergent copies.');
+  // Hold the browsers' interval timers still: only an event can update the receiver.
+  const publisher=await browser.newPage(), receiver=await browser.newPage();
+  const channel='plans:'+'a'.repeat(64);
+  let saved=null, revision=0, notices=0, uploads=0;
+  for(const page of [publisher,receiver]){
+   await page.clock.install();
+   await page.addInitScript(()=>{
+    class TestEventSource {
+     static CLOSED=2;
+     constructor(url){
+      this.url=String(url);this.readyState=1;
+      window.testLiveSource=this;
+     }
+     close(){this.readyState=2;}
+    }
+    window.EventSource=TestEventSource;
+   });
+   await page.route('**/api/drive-auth?*',async route=>{
+    const action=new URL(route.request().url()).searchParams.get('action');
+    if(action==='token')return route.fulfill({json:{accessToken:'mock-drive-test',expiresIn:3600}});
+    if(action==='live-subscribe')return route.fulfill({json:{channel,token:'test-read-only',expiresAt:Date.now()+600000}});
+    if(action==='live-publish'){
+     assert.ok(saved,'changes are saved to Drive before broadcasting');
+     notices++;
+     await route.fulfill({json:{sent:true}});
+     await receiver.evaluate(()=>window.testLiveSource?.onmessage?.({data:JSON.stringify({name:'progress-changed',data:'changed'})}));
+     return;
+    }
+    return route.abort();
+   });
+   await page.route('https://www.googleapis.com/drive/v3/**',route=>{
+    if(route.request().url().includes('alt=media'))return route.fulfill({json:saved});
+    return route.fulfill({json:{files:saved?[{id:'live-progress',version:String(revision)}]:[]}});
+   });
+   await page.route('https://www.googleapis.com/upload/drive/v3/**',route=>{
+    const body=route.request().postData().match(/\r\n\r\n(\{"version":3.*\})\r\n--/);
+    assert.ok(body);saved=JSON.parse(body[1]);revision++;uploads++;
+    return route.fulfill({json:{id:'live-progress',version:String(revision)}});
+   });
+  }
+  await receiver.goto(url+'/#ai');
+  await receiver.waitForFunction(()=>!!window.testLiveSource);
+  await publisher.goto(url+'/?drive=connected#ai');
+  await publisher.waitForFunction(()=>!!window.testLiveSource&&!document.getElementById('drive-connect').disabled);
+  const unsubscribedPath=await receiver.evaluate(()=>new URL(window.testLiveSource.url).pathname);
+  assert.equal(unsubscribedPath,'/event-stream');
+  await receiver.waitForFunction(()=>document.getElementById('drive-status').textContent==='All changes synced');
+  let receiverNavigations=0;
+  receiver.on('framenavigated',()=>receiverNavigations++);
+  const remoteTask=receiver.locator('[data-task]').first();
+  assert.equal(await remoteTask.isChecked(),false);
+  await publisher.locator('[data-task]').first().check();
+  await receiver.waitForFunction(()=>document.querySelector('[data-task]').checked,undefined,{timeout:4000});
+  assert.equal(await remoteTask.isChecked(),true);
+  assert.equal(uploads,2);
+  assert.equal(notices,2);
+  assert.equal(receiverNavigations,0,'the second open page does not reload');
+  console.log('A live notification updates the second open device without user action or waiting for a periodic check.');
   console.log('Drive browser checks passed at 320, 390, 1024 and 1440px.');
  }finally{await browser?.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
