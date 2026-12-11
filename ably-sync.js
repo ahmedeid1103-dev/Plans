@@ -1,5 +1,24 @@
 (()=>{'use strict';
 const CHANNEL='plans:sync';
+const CLIENT_ID_KEY='plans-ably-client-id-v1';
+function createUuid(){
+ if(window.crypto?.randomUUID)return window.crypto.randomUUID();
+ const bytes=window.crypto.getRandomValues(new Uint8Array(16));
+ bytes[6]=(bytes[6]&0x0f)|0x40;
+ bytes[8]=(bytes[8]&0x3f)|0x80;
+ const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+function getClientId(){
+ try{
+  const stored=localStorage.getItem(CLIENT_ID_KEY);
+  if(stored&&/^plans-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(stored))return stored;
+  const value='plans-'+createUuid();
+  localStorage.setItem(CLIENT_ID_KEY,value);
+  return value;
+ }catch{return 'plans-'+createUuid();}
+}
+const CLIENT_ID=getClientId();
 const $=id=>document.getElementById(id);
 let client=null,channel=null,connecting=false,enabled=false,generation=0,retryTimer=null,sdkPromise=null;
 const translate=message=>window.PlansDriveView?.translate(message)||message;
@@ -61,8 +80,16 @@ async function connect(){
   if(!await loadSdk())throw new Error('Ably browser SDK could not be loaded.');
   if(!enabled||attempt!==generation)return;
   instance=window.AblyPubSub.createClient({
-   authUrl:'/api/ably-token',
-   authMethod:'POST',
+   clientId:CLIENT_ID,
+   authCallback:async(_tokenParams,callback)=>{
+    try{
+     const response=await fetch('/api/ably-token?clientId='+encodeURIComponent(CLIENT_ID),{
+      method:'POST',credentials:'same-origin',cache:'no-store'
+     });
+     if(!response.ok)throw new Error('Ably authentication failed ('+response.status+').');
+     callback(null,await response.text());
+    }catch(error){callback(error,null);}
+   },
    autoConnect:true,
    disconnectedRetryTimeout:15000,
    suspendedRetryTimeout:30000,
