@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
    assert.ok(box.left>=-1&&box.right<=await page.evaluate(()=>innerWidth)+1,label+' language switch fits viewport');
    assert.ok(box.thumbLeft>=box.left&&box.thumbRight<=box.right,label+' language indicator stays inside its control');
   };
-  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();assert.equal(await p.locator('.plan').count(),2);
+  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();await p.locator('[data-plan="ai-engineering-workflow"]').waitFor();assert.equal(await p.locator('.plan').count(),3);
   const faviconHref=await p.locator('link[rel="icon"]').getAttribute('href');assert.equal(faviconHref,'assets/plans-favicon.svg');
   const faviconSource=fs.readFileSync(path.join(root,faviconHref),'utf8');assert.match(faviconSource,/fill="#000000"/);assert.match(faviconSource,/stroke="#FFFFFF"/);assert.match(faviconSource,/viewBox="0 0 32 32"/);
   const headerAtHome=await headerGeometry();assert.equal(headerAtHome.gutter,'stable both-edges');
@@ -81,6 +81,17 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   assert.ok(await p.locator('.logo img').evaluate(img=>img.complete && img.naturalWidth>0));
   report('matching header icon and favicon, stable initial header');
   await p.locator('[data-plan="nextjs-twf"]').click();await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-content article').count(),14);assert.equal(await p.locator('[data-task]').count(),70);assert.equal(await p.locator('.course-link').count(),70);assert.match(await p.locator('#detail-title').innerText(),/Next.js Mastery Through TWF/);assert.match(await p.locator('.course-link').first().getAttribute('href'),/^https:\/\/react\.dev\//);await p.click('#language [aria-pressed="false"]');assert.match(await p.locator('#detail-title').innerText(),/إتقان Next.js من خلال TWF/);assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/الأساسيات/);assert.match(await p.locator('.course-link').first().innerText(),/فتح التوثيق/);await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();report('14-week TWF roadmap, 70 documentation links and bilingual rendering');
+  await p.locator('[data-plan="ai-engineering-workflow"]').click();await p.locator('#detail-title').waitFor();
+  assert.equal(await p.locator('#detail-content article').count(),10);assert.equal(await p.locator('[data-task]').count(),40);assert.equal(await p.locator('.course-link').count(),40);
+  assert.match(await p.locator('#detail-title').innerText(),/AI Engineering & Codex Mastery/);
+  assert.equal(await p.locator('#detail-content').evaluate(el=>el.classList.contains('academy-roadmap')),true);
+  await p.click('#language [aria-pressed="false"]');
+  assert.match(await p.locator('#detail-title').innerText(),/إتقان هندسة البرمجيات بالذكاء الاصطناعي وCodex/);
+  assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/أساسيات GitHub/);
+  assert.match(await p.locator('.course-link').first().innerText(),/فتح التوثيق/);
+  assert.match(await p.locator('.practice').first().innerText(),/الناتج/);
+  await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
+  report('10-week AI Engineering & Codex roadmap, 40 official resource links, Arabic and English rendering');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
