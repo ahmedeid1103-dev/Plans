@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-auth?')){const action=new URL(req.url,'http://localhost').searchParams.get('action');res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(action==='session'?{accountKey:'a'.repeat(64)}:{accountKey:'a'.repeat(64),accessToken:'test-access',expiresIn:3600}));}const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','nextjs-plan.js','i18n.js','model.js','locale.js','views.js','plans-auth.js','ably-sync.js','drive-sync.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
+const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-auth?')){const action=new URL(req.url,'http://localhost').searchParams.get('action');res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(action==='session'?{accountKey:'a'.repeat(64)}:{accountKey:'a'.repeat(64),accessToken:'test-access',expiresIn:3600}));}const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','nextjs-plan.js','codex-engineering-plan.js','i18n.js','model.js','locale.js','views.js','plans-auth.js','ably-sync.js','drive-sync.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port;
@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
    assert.ok(box.left>=-1&&box.right<=await page.evaluate(()=>innerWidth)+1,label+' language switch fits viewport');
    assert.ok(box.thumbLeft>=box.left&&box.thumbRight<=box.right,label+' language indicator stays inside its control');
   };
-  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();assert.equal(await p.locator('.plan').count(),2);
+  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();await p.locator('[data-plan="ai-engineering-workflow"]').waitFor();assert.equal(await p.locator('.plan').count(),3);
   const faviconHref=await p.locator('link[rel="icon"]').getAttribute('href');assert.equal(faviconHref,'assets/plans-favicon.svg');
   const faviconSource=fs.readFileSync(path.join(root,faviconHref),'utf8');assert.match(faviconSource,/fill="#000000"/);assert.match(faviconSource,/stroke="#FFFFFF"/);assert.match(faviconSource,/viewBox="0 0 32 32"/);
   const headerAtHome=await headerGeometry();assert.equal(headerAtHome.gutter,'stable both-edges');
@@ -81,6 +81,17 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   assert.ok(await p.locator('.logo img').evaluate(img=>img.complete && img.naturalWidth>0));
   report('matching header icon and favicon, stable initial header');
   await p.locator('[data-plan="nextjs-twf"]').click();await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-content article').count(),14);assert.equal(await p.locator('[data-task]').count(),70);assert.equal(await p.locator('.course-link').count(),70);assert.match(await p.locator('#detail-title').innerText(),/Next.js Mastery Through TWF/);assert.match(await p.locator('.course-link').first().getAttribute('href'),/^https:\/\/react\.dev\//);await p.click('#language [aria-pressed="false"]');assert.match(await p.locator('#detail-title').innerText(),/إتقان Next.js من خلال TWF/);assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/الأساسيات/);assert.match(await p.locator('.course-link').first().innerText(),/فتح التوثيق/);await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();report('14-week TWF roadmap, 70 documentation links and bilingual rendering');
+  await p.locator('[data-plan="ai-engineering-workflow"]').click();await p.locator('#detail-title').waitFor();
+  assert.equal(await p.locator('#detail-content article').count(),10);assert.equal(await p.locator('[data-task]').count(),40);assert.equal(await p.locator('.course-link').count(),40);
+  assert.match(await p.locator('#detail-title').innerText(),/AI Engineering & Codex Mastery/);
+  assert.equal(await p.locator('#detail-content').evaluate(el=>el.classList.contains('academy-roadmap')),true);
+  await p.click('#language [aria-pressed="false"]');
+  assert.match(await p.locator('#detail-title').innerText(),/إتقان هندسة البرمجيات بالذكاء الاصطناعي وCodex/);
+  assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/أساسيات GitHub/);
+  assert.match(await p.locator('.course-link').first().innerText(),/فتح التوثيق/);
+  assert.match(await p.locator('.practice').first().innerText(),/الناتج/);
+  await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
+  report('10-week AI Engineering & Codex roadmap, 40 official resource links, Arabic and English rendering');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
@@ -163,7 +174,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   await p.click('#new-plan');await p.fill('#plan-title','AI Learning Roadmap');await p.fill('#plan-description','Custom test');await p.locator('#category-trigger').focus();await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.dataset.category),'Learning');assert.deepEqual(await p.locator('.category-option').evaluateAll(os=>os.map(o=>o.dataset.category)),['Learning','Personal','Work']);await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.dataset.category),'Personal');await p.keyboard.press('Enter');assert.equal(await p.inputValue('#plan-category'),'Personal');await p.locator('.phase-title').fill('Phase one');await p.locator('.task-title').fill('Task one');
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.inputValue('#plan-title'),'AI Learning Roadmap');assert.equal(await p.inputValue('#plan-category'),'Personal');assert.equal(await p.locator('#category-current').innerText(),'شخصي');assert.equal(await p.locator('[data-category="Personal"] .category-option-label').textContent().then(value=>value.trim()),'شخصي');await p.click('button[type=submit]');await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-title').innerText(),'AI Learning Roadmap');assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem(('plans-account:'+'a'.repeat(64)+':plans-app-v1'))).plans.some(x=>x.id!=='ai'&&x.category==='Personal')));report('custom text, category and unsaved input preserved in Arabic');
   await p.locator('#more-actions summary').click();await p.keyboard.press('Escape');assert.equal(await p.locator('#more-actions').getAttribute('open'),null);await p.locator('#more-actions summary').click();await p.click('#duplicate-plan');await p.waitForFunction(()=>document.querySelector('#detail-title')?.textContent.includes('(copy)'));report('more actions and duplicate');
-  await p.locator('#more-actions summary').click();await p.click('#delete-plan');await p.locator('#home-title').waitFor();assert.equal(await p.locator('.plan').count(),3);report('delete confirmation');
+  await p.locator('#more-actions summary').click();await p.click('#delete-plan');await p.locator('#home-title').waitFor();assert.equal(await p.locator('.plan').count(),4);report('delete confirmation');
   // Cover the responsive breakpoints, both languages and all primary screens.
   const noOverflow=async(label)=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label);
   for(const width of [320,375,390,599,600,760,768,899,900,1024,1099,1100,1280,1440,1920]){
