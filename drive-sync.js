@@ -42,7 +42,7 @@ async function writeFile(id,payload,etag){
 }
 const SCHEMA_VERSION=6;
 function normalize(value){
- if(![3,4,SCHEMA_VERSION].includes(value?.version))throw new Error('This plan copy has an unsupported format.');
+ if(![3,4,5,SCHEMA_VERSION].includes(value?.version))throw new Error('This plan copy has an unsupported format.');
  const plans=window.PlansModel.migrate({version:value.version,plans:value.plans},window.PLAN_SEEDS);
  return {version:SCHEMA_VERSION,plans:window.PlansModel.validate(plans)};
 }
