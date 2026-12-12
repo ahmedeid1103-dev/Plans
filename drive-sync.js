@@ -40,12 +40,14 @@ async function writeFile(id,payload,etag){
  if(r.status===412)throw new Error('Drive changed during sync. Try again to compare the copies.');
  if(!r.ok)throw new Error('Could not save to Google Drive ('+r.status+').');return r.json();
 }
+const SCHEMA_VERSION=4;
 function normalize(value){
- if(value?.version!==3)throw new Error('This plan copy has an unsupported format.');
- return {version:3,plans:window.PlansModel.validate(value.plans)};
+ if(![3,SCHEMA_VERSION].includes(value?.version))throw new Error('This plan copy has an unsupported format.');
+ const plans=window.PlansModel.migrate({version:value.version,plans:value.plans},window.PLAN_SEEDS);
+ return {version:SCHEMA_VERSION,plans:window.PlansModel.validate(plans)};
 }
 const canonical=value=>JSON.stringify(value);
-const defaultCopy=()=>({version:3,plans:window.PlansModel.seedPlans(window.PLAN_SEEDS)});
+const defaultCopy=()=>({version:SCHEMA_VERSION,plans:window.PlansModel.seedPlans(window.PLAN_SEEDS)});
 const versionKey=file=>file.id+':'+String(file.version||'');
 async function hash(value){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(value)));
