@@ -54,6 +54,8 @@ JavaScript syntax checks:
 ```bash
 node --check app.js
 node --check data.js
+node --check nextjs-plan.js
+node --check codex-engineering-plan.js
 node --check i18n.js
 node --check model.js
 node --check locale.js
