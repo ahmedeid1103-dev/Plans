@@ -57,12 +57,13 @@ test('localization covers the AI Engineering & Codex roadmap',()=>{
 });
 test('v1 migration removes only untouched old sample plans and adds current roadmaps',()=>{
  const old=M.seedPlans(require('./legacy-seeds.json'));
- const clean=M.migrate({version:1,plans:old});
- assert.equal(clean.length,2);
+ const clean=M.migrate({version:1,plans:old},seeds);
+ assert.equal(clean.length,3);
+ assert.ok(clean.some(p=>p.id==='ai'));
  assert.ok(clean.some(p=>p.id==='nextjs-twf'));
  assert.ok(clean.some(p=>p.id==='ai-engineering-workflow'));
  old[0].phases[0].tasks[0].done=true;old[1].title='Edited work plan';old[2].phases[0].tasks[0].done=true;
- const migrated=M.migrate({version:1,plans:old});assert.equal(migrated.length,5);
+ const migrated=M.migrate({version:1,plans:old},seeds);assert.equal(migrated.length,5);
  assert.equal(migrated[0].phases[0].tasks[0].done,true);assert.equal(migrated[1].title,'Edited work plan');assert.equal(migrated[2].phases[0].tasks[0].done,true);
 });
 test('existing v2 users receive both new roadmaps once without losing saved progress',()=>{
