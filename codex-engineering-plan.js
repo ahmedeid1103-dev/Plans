@@ -160,10 +160,6 @@
       "Deliverable: take a practice change from branch creation through PR review and merge-readiness. Write a release checklist that separates preview, production, and rollback decisions.": "الناتج: نفّذ تغييرًا تدريبيًا من إنشاء الفرع حتى مراجعة PR والجاهزية للدمج. اكتب قائمة إصدار تفصل بين قرارات Preview وProduction والتراجع عن الإصدار.",
       "Capstone: manage one small, real, low-risk improvement from business request to Issue, investigation, approved plan, Codex implementation, tests, review, PR, and merge-readiness. Do not deploy without separate approval.": "المشروع الختامي: أدر تحسينًا حقيقيًا صغيرًا ومنخفض المخاطر بدءًا من طلب العمل ثم Issue والفحص والخطة المعتمدة وتنفيذ Codex والاختبارات والمراجعة وPR والجاهزية للدمج. لا تنشر دون موافقة منفصلة."
     })[p.practice];
-    p.tasks.forEach(t => {
-      translations[t.title] = taskTranslations[t.title]?.title || translations[t.title];
-      translations[t.description] = taskTranslations[t.title]?.description || translations[t.description];
-    });
   });
 
   const taskTranslations = {
