@@ -123,7 +123,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     if(state.offline)return route.abort();
     const req=route.request();
     if(req.method()==='PATCH'&&req.headers()['if-match']&&req.headers()['if-match']!=='"'+version+'"')return route.fulfill({status:412,json:{}});
-    const m=req.postData().match(/\r\n\r\n(\{"version":5.*\})\r\n--/);
+    const m=req.postData().match(/\r\n\r\n(\\{"version":6.*\\})\r\n--/);
     assert.ok(m,'valid multipart plans');
     cloud=JSON.parse(m[1]);writes++;version++;
     return route.fulfill({json:{id:'shared-file',version:String(version)}});
@@ -225,13 +225,15 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await legacy.page.click('#back');
   await legacy.page.locator('[data-plan="ai-engineering-workflow"]').waitFor();
   await legacy.page.locator('[data-plan="plans-development-roadmap"]').waitFor();
-  assert.equal(await legacy.page.locator('.plan').count(),4,'the Codex and Plans development roadmaps are added to a v3 Drive copy');
+  await legacy.page.locator('[data-plan="twf-development-master-plan"]').waitFor();
+  assert.equal(await legacy.page.locator('.plan').count(),5,'the Codex, Plans and TWF development roadmaps are added to a v3 Drive copy');
   await legacy.page.locator('[data-plan="ai"]').click();
   await legacy.page.locator('#detail-title').waitFor();
   await saveTask(legacy,1);
-  assert.equal(cloud.version,5,'the next explicit save upgrades the Drive copy to schema v5');
+  assert.equal(cloud.version,6,'the next explicit save upgrades the Drive copy to schema v6');
   assert.ok(cloud.plans.some(plan=>plan.id==='ai-engineering-workflow'));
   assert.ok(cloud.plans.some(plan=>plan.id==='plans-development-roadmap'));
+  assert.ok(cloud.plans.some(plan=>plan.id==='twf-development-master-plan'));
   assert.equal(writes,writesBeforeLegacyMigration+1);
   await legacy.page.close();
   await guarded.page.close();
