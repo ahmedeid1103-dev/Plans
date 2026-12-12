@@ -4,7 +4,7 @@ const M=require('../model.js'),L=require('../locale.js');
 global.window={};require('../data.js');require('../i18n.js');require('../nextjs-plan.js');require('../codex-engineering-plan.js');require('../plans-development-roadmap.js');require('../twf-development-master-plan.js');
 const seeds=window.PLAN_SEEDS,initial=M.seedPlans(seeds);
 function storage(value=null){return {value,fail:false,getItem(k){return k===M.KEY?this.value:null},setItem(k,v){if(this.fail)throw Error('quota');this.value=v;}};}
-test('bundled seeds include four bilingual roadmaps and the gated Plans development roadmap',()=>{
+test('bundled seeds include five bilingual roadmaps including the TWF master plan',()=>{
  assert.equal(initial.length,5);
  assert.equal(initial.find(p=>p.id==='ai').phases.flatMap(p=>p.tasks).length,12);
  const roadmap=initial.find(p=>p.id==='nextjs-twf');
@@ -42,7 +42,7 @@ test('copy resets progress with unique ids and retains resource links',()=>{
  assert.equal(p.phases[0].tasks[0].done,false);assert.ok(p.phases[0].tasks[0].resourceUrl);
  assert.equal(M.validate([...initial,p]).length,6);
 });
-test('localization covers the new TWF roadmap',()=>{
+test('localization covers the Next.js roadmap',()=>{
  const l=L.translator('ar',window.PLAN_UI_AR,window.PLAN_SEED_AR,initial);
  const roadmap=initial.find(p=>p.id==='nextjs-twf');
  assert.equal(l.plan(roadmap,'title'),'إتقان Next.js من خلال TWF');
@@ -87,6 +87,7 @@ test('v1 migration removes only untouched old sample plans and adds current road
  assert.ok(clean.some(p=>p.id==='nextjs-twf'));
  assert.ok(clean.some(p=>p.id==='ai-engineering-workflow'));
  assert.ok(clean.some(p=>p.id==='plans-development-roadmap'));
+ assert.ok(clean.some(p=>p.id==='twf-development-master-plan'));
  old[0].phases[0].tasks[0].done=true;old[1].title='Edited work plan';old[2].phases[0].tasks[0].done=true;
  const migrated=M.migrate({version:1,plans:old},seeds);assert.equal(migrated.length,7);
  assert.equal(migrated[0].phases[0].tasks[0].done,true);assert.equal(migrated[1].title,'Edited work plan');assert.equal(migrated[2].phases[0].tasks[0].done,true);
@@ -98,6 +99,7 @@ test('existing v2 users receive all newer roadmaps once without losing saved pro
  assert.ok(migrated.plans.some(p=>p.id==='nextjs-twf'));
  assert.ok(migrated.plans.some(p=>p.id==='ai-engineering-workflow'));
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
+ assert.ok(migrated.plans.some(p=>p.id==='twf-development-master-plan'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutRoadmap=saved.plans.filter(p=>p.id!=='nextjs-twf');
@@ -105,21 +107,22 @@ test('existing v2 users receive all newer roadmaps once without losing saved pro
  assert.equal(M.load(s,seeds).plans.length,4);
 });
 test('existing v3 users receive the Codex and Plans development roadmaps once',()=>{
- const old=M.seedPlans(seeds.filter(p=>p.id!=='ai-engineering-workflow'&&p.id!=='plans-development-roadmap'));
+ const old=M.seedPlans(seeds.filter(p=>p.id!=='ai-engineering-workflow'&&p.id!=='plans-development-roadmap'&&p.id!=='twf-development-master-plan'));
  old[0].phases[0].tasks[0].done=true;
  const s=storage(JSON.stringify({version:3,plans:old}));
  const migrated=M.load(s,seeds);
- assert.equal(migrated.plans.length,4);
+ assert.equal(migrated.plans.length,5);
  assert.equal(migrated.plans[0].phases[0].tasks[0].done,true);
  assert.ok(migrated.plans.some(p=>p.id==='nextjs-twf'));
  assert.ok(migrated.plans.some(p=>p.id==='ai-engineering-workflow'));
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
+ assert.ok(migrated.plans.some(p=>p.id==='twf-development-master-plan'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
  assert.equal(JSON.parse(s.value).version,6);
- const saved=M.load(s,seeds);assert.equal(saved.plans.length,4);
+ const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutCodex=saved.plans.filter(p=>p.id!=='ai-engineering-workflow');
  assert.equal(M.persist(s,withoutCodex,saved).state,'ready');
- assert.equal(M.load(s,seeds).plans.length,3);
+ assert.equal(M.load(s,seeds).plans.length,4);
 });
 test('existing v5 users receive the TWF roadmap once and can later delete it',()=>{
  const old=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
@@ -137,17 +140,17 @@ test('existing v5 users receive the TWF roadmap once and can later delete it',()
  assert.equal(M.load(s,seeds).plans.length,4);
 });
 test('existing v4 users receive the Plans development roadmap once and can later delete it',()=>{
- const old=M.seedPlans(seeds.filter(p=>p.id!=='plans-development-roadmap'));
+ const old=M.seedPlans(seeds.filter(p=>p.id!=='plans-development-roadmap'&&p.id!=='twf-development-master-plan'));
  old[0].phases[0].tasks[0].done=true;
  const s=storage(JSON.stringify({version:4,plans:old}));
  const migrated=M.load(s,seeds);
- assert.equal(migrated.plans.length,4);
+ assert.equal(migrated.plans.length,5);
  assert.equal(migrated.plans[0].phases[0].tasks[0].done,true);
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
  assert.equal(JSON.parse(s.value).version,6);
- const saved=M.load(s,seeds);assert.equal(saved.plans.length,4);
+ const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutDevelopment=saved.plans.filter(p=>p.id!=='plans-development-roadmap');
  assert.equal(M.persist(s,withoutDevelopment,saved).state,'ready');
- assert.equal(M.load(s,seeds).plans.length,3);
+ assert.equal(M.load(s,seeds).plans.length,4);
 });
