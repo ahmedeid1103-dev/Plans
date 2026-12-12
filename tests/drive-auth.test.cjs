@@ -10,9 +10,11 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   Object.assign(process.env,{PLANS_DRIVE_ORIGIN:origin,PLANS_DRIVE_SESSION_KEY:Buffer.alloc(32,1).toString('base64url'),
     GOOGLE_DRIVE_CLIENT_ID:'test-client',GOOGLE_DRIVE_CLIENT_SECRET:'test-only'});
   const calls=[];
-  let response={refresh_token:'test-refresh',scope:'https://www.googleapis.com/auth/drive.appdata'};
+  let response={access_token:'initial-access',refresh_token:'test-refresh',scope:'openid https://www.googleapis.com/auth/drive.appdata'};
   let responseStatus=200;
   global.fetch=async(url,options)=>{
+    if(url==='https://openidconnect.googleapis.com/v1/userinfo')return new Response(JSON.stringify({sub:'test-subject'}));
+    if(url.includes('/drive/v3/about'))return new Response(JSON.stringify({user:{permissionId:'test-account'}}));
     assert.equal(url,'https://oauth2.googleapis.com/token');
     calls.push(options.body);
     return new Response(JSON.stringify(response),{status:responseStatus});
@@ -24,10 +26,13 @@ test('Google consent, protected session restore, expiry and disconnect', async t
     return res;
   }
   assert.equal((await request('token')).statusCode,401);
+  assert.equal((await request('session')).statusCode,401);
   assert.equal((await request('connect',{from:'https://other.example'})).statusCode,403);
   const start=await request('connect');
   const link=new URL(JSON.parse(start.body).url);
   assert.equal(link.searchParams.get('access_type'),'offline');
+  assert.ok(link.searchParams.get('scope').split(' ').includes('openid'));
+  assert.match(link.searchParams.get('prompt'),/select_account/);
   assert.equal(link.searchParams.get('redirect_uri'),origin+'/api/drive-auth?action=callback');
   const flow=start.headers['Set-Cookie'].split(';')[0];
   const state=link.searchParams.get('state');
@@ -46,10 +51,13 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   assert.match(authorized.session.clientId,/^plans-[a-f0-9]{32}$/);
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'attacker.example',cookie:stored}}),null);
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:'__Host-plans-drive-session=corrupt'}}),null);
+  const identity=JSON.parse((await request('session',{cookie:stored})).body);
+  assert.match(identity.accountKey,/^[a-f0-9]{64}$/);
+  assert.equal(identity.accountKey,createHmac('sha256',Buffer.alloc(32,1)).update('plans-account:'+origin+':test-subject').digest('hex'));
   response={access_token:'test-access',expires_in:3600};
   const restored=await request('token',{cookie:stored});
   assert.equal(restored.headers['Cache-Control'],'no-store');
-  assert.deepEqual(JSON.parse(restored.body),{accessToken:'test-access',expiresIn:3600});
+  assert.deepEqual(JSON.parse(restored.body),{accessToken:'test-access',expiresIn:3600,accountKey:identity.accountKey});
   assert.equal(calls[1].get('refresh_token'),'test-refresh');
   assert.equal((await request('token',{cookie:'__Host-plans-drive-session=corrupt'})).statusCode,401);
   responseStatus=503;response={error:'temporarily_unavailable'};
@@ -66,7 +74,7 @@ test('Google consent, protected session restore, expiry and disconnect', async t
 });
 
 
-test('realtime channels are stable per Google Drive owner and cached per device session', async t => {
+test('realtime channels are stable per Google Drive owner and reuse the verified session', async t => {
   const oldFetch = global.fetch;
   const envKeys = ['PLANS_DRIVE_ORIGIN','PLANS_DRIVE_SESSION_KEY','GOOGLE_DRIVE_CLIENT_ID','GOOGLE_DRIVE_CLIENT_SECRET'];
   const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -90,8 +98,9 @@ test('realtime channels are stable per Google Drive owner and cached per device 
       const grant = options.body.get('grant_type');
       if (grant === 'authorization_code') {
         return new Response(JSON.stringify({
+          access_token: 'access-' + options.body.get('code'),
           refresh_token: options.body.get('code'),
-          scope: 'https://www.googleapis.com/auth/drive.appdata',
+          scope: 'openid https://www.googleapis.com/auth/drive.appdata',
         }));
       }
       tokenCalls++;
@@ -99,6 +108,11 @@ test('realtime channels are stable per Google Drive owner and cached per device 
         access_token: 'access-' + options.body.get('refresh_token'),
         expires_in: 3600,
       }));
+    }
+    if (url === 'https://openidconnect.googleapis.com/v1/userinfo') {
+      const access = options.headers.Authorization.slice('Bearer '.length);
+      const subject = access.includes('account-a') ? 'stable-subject-a' : 'stable-subject-b';
+      return new Response(JSON.stringify({ sub: subject }));
     }
     if (url === 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)') {
       accountCalls++;
@@ -150,10 +164,10 @@ test('realtime channels are stable per Google Drive owner and cached per device 
   assert.equal(first.channel, 'plans:' + createHmac('sha256', Buffer.alloc(32, 9))
     .update('https://plans.example:stable-account-a').digest('hex'));
 
-  const cachedCookie = firstResponse.headers['Set-Cookie'][0].split(';')[0];
+  assert.equal(firstResponse.headers['Set-Cookie'],undefined,'no extra cookie or upstream calls for a verified session');
   const beforeCachedLookup = accountCalls;
   const cached = await handler.getRealtimeContext({
-    headers: { host: 'plans.example', cookie: firstDevice + '; ' + cachedCookie },
+    headers: { host: 'plans.example', cookie: firstDevice },
   }, response());
   assert.equal(cached.channel, first.channel);
   assert.equal(accountCalls, beforeCachedLookup, 'the encrypted owner-channel cache avoids repeated Google lookups');
@@ -166,6 +180,9 @@ test('realtime channels are stable per Google Drive owner and cached per device 
   }, response());
   assert.equal(second.channel, first.channel, 'separate devices using the same Google account share one channel');
   assert.notEqual(other.channel, first.channel, 'a different Google account receives a different channel');
-  assert.equal(tokenCalls, 3);
-  assert.equal(accountCalls, 3);
+  assert.equal(tokenCalls, 0, 'Ably does not refresh Google tokens for a verified session');
+  assert.equal(accountCalls, 3, 'one identity lookup per login, not per realtime request');
+  const sessionKey=async cookie=>JSON.parse((await request('session',{cookie})).body).accountKey;
+  assert.equal(await sessionKey(firstDevice),await sessionKey(secondDevice));
+  assert.notEqual(await sessionKey(firstDevice),await sessionKey(otherAccount));
 });

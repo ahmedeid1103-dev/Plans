@@ -44,7 +44,8 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
     assert.equal(route.request().method(),'POST');
-    if(action==='token'){restores++;return route.fulfill({status:active?200:401,json:active?{accessToken:'mock-short-token',expiresIn:3600}:{error:'not_connected'}});}
+    if(action==='session')return route.fulfill({status:active?200:401,json:active?{accountKey:'a'.repeat(64)}:{error:'not_connected'}});
+    if(action==='token'){restores++;return route.fulfill({status:active?200:401,json:active?{accessToken:'mock-short-token',expiresIn:3600,accountKey:'a'.repeat(64)}:{error:'not_connected'}});}
     if(action==='disconnect'){active=false;return route.fulfill({json:{connected:false}});}
     prompts++;return route.abort();
    });
@@ -52,7 +53,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    await page.route('https://www.googleapis.com/upload/drive/v3/**',route=>route.fulfill({json:{id:'f1',version:'4'}}));
    await page.route('https://accounts.google.com/**',route=>{prompts++;return route.abort();});
    await page.goto('http://127.0.0.1:'+server.address().port);
-   const enabled=()=>page.waitForFunction(()=>document.getElementById('drive-connect')?.disabled===false);
+   const enabled=()=>page.waitForFunction(()=>!document.getElementById('plans-shell').hidden&&document.getElementById('drive-sync-now')?.disabled===false);
    for(let i=0;i<3;i++){
     await enabled();
     assert.equal(await page.locator('#drive-status').getAttribute('data-state'),'ok');
@@ -71,23 +72,17 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const after=await drive.boundingBox();
    assert.equal(before.x,after.x);
    await drive.click();
-   assert.equal(await page.locator('#drive-connect').isHidden(),true);
    assert.equal(await page.locator('#drive-sync-now').isVisible(),true);
    assert.equal(await page.locator('#drive-auto-note').isVisible(),true);
    assert.match(await page.locator('#drive-auto-note').innerText(),/بيتزامن/);
    assert.equal(await page.locator('#drive-use-cloud').isHidden(),true);
    assert.equal(await page.locator('#drive-overwrite-cloud').isHidden(),true);
    await page.locator('#drive-disconnect').click();
-   await enabled();
+   await page.locator('#plans-google-login').waitFor();
    await page.reload();
-   await enabled();
+   await page.locator('#plans-google-login').waitFor();
    assert.equal(prompts,0);
-   assert.notEqual(await page.locator('#drive-status').getAttribute('data-state'),'ok');
-   await drive.click();
-   assert.equal(await page.locator('#drive-connect').isVisible(),true);
-   assert.equal(await page.locator('#drive-sync-now').isHidden(),true);
-   assert.equal(await page.locator('#drive-auto-note').isHidden(),true);
-   assert.equal(await page.locator('#drive-realtime-status').isHidden(),true);
+   assert.equal(await page.locator('#plans-shell').isHidden(),true);
    assert.equal(await page.evaluate(()=>Object.values(localStorage).some(x=>x.includes('mock-short-token'))),false);
    await page.close();
   }
@@ -98,7 +93,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const context=await browser.newContext({viewport:{width:390,height:844}});
    const page=await context.newPage();
    livePages.push(page);
-   const state={offline:false};
+   const state={offline:false,staleList:null,directReads:0,mediaReads:0,listReads:0,missingEtag:false};
    await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
    await page.route('**/api/ably-token*',route=>route.fulfill({status:200,json:{token:'test.jwt.signature',channel:'plans:'+'a'.repeat(64)}}));
    await page.route('**/api/ably-publish',async route=>{
@@ -108,14 +103,21 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    });
    await page.route('**/api/drive-auth?*',route=>{
     const action=new URL(route.request().url()).searchParams.get('action');
+    if(action==='session')return route.fulfill({json:{accountKey:'a'.repeat(64)}});
     if(action!=='token'){authRedirects++;return route.abort();}
-    return route.fulfill({json:{accessToken:'device-token',expiresIn:3600}});
+    return route.fulfill({json:{accessToken:'device-token',expiresIn:3600,accountKey:'a'.repeat(64)}});
    });
    await page.route('https://www.googleapis.com/drive/v3/**',route=>{
     if(state.offline)return route.abort();
     const meta={id:'shared-file',version:String(version)};
-    if(route.request().url().includes('alt=media'))return route.fulfill({headers:{etag:'"'+version+'"'},json:cloud});
-    return route.fulfill({json:{files:cloud?[meta]:[]}});
+    const address=new URL(route.request().url());
+    if(address.searchParams.get('alt')==='media'){state.mediaReads++;return route.fulfill({headers:state.missingEtag?{}:{etag:'"'+version+'"','access-control-expose-headers':'ETag'},json:cloud});}
+    if(address.pathname.endsWith('/shared-file')){
+     state.directReads++;
+     return route.fulfill({json:{...meta,name:'plans-sync-v1.json',trashed:false}});
+    }
+    state.listReads++;
+    return route.fulfill({json:{files:cloud?[{...meta,version:state.staleList??meta.version}]:[]}});
    });
    await page.route('https://www.googleapis.com/upload/drive/v3/**',route=>{
     if(state.offline)return route.abort();
@@ -126,9 +128,16 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     cloud=JSON.parse(m[1]);writes++;version++;
     return route.fulfill({json:{id:'shared-file',version:String(version)}});
    });
-   const ready=()=>page.waitForFunction(()=>!document.getElementById('drive-connect').disabled);
+   const ready=()=>page.waitForFunction(()=>!document.getElementById('plans-shell').hidden&&!document.getElementById('drive-sync-now').disabled);
    const task=n=>page.locator('[data-task]').nth(n);
    return {page,state,ready,task};
+  };
+  const saveTask=async(target,n)=>{
+   const saved=target.page.waitForResponse(response=>
+    response.url().startsWith('https://www.googleapis.com/upload/drive/v3/')&&response.request().method()==='PATCH');
+   await target.task(n).check();
+   await saved;
+   await target.ready();
   };
   const first=await device(), second=await device();
   await second.page.clock.install();
@@ -136,8 +145,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await first.ready();
   await first.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   assert.equal(writes,1);
-  await first.task(0).check();
-  await first.ready();
+  await saveTask(first,0);
   assert.equal(writes,2);
   assert.equal(await first.page.locator('#drive-status').textContent(),'All changes synced');
   await second.page.goto(url+'/#ai');
@@ -145,18 +153,21 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await second.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   assert.equal(await second.task(0).isChecked(),true,'fresh device pulls automatically');
   assert.equal(writes,2,'a clean device never overwrites newer progress');
-  await first.task(1).check();
-  await first.ready();
+  second.state.staleList=String(version);
+  const directBefore=second.state.directReads, mediaBefore=second.state.mediaReads;
+  await saveTask(first,1);
   assert.equal(writes,3);
   await second.page.waitForFunction(()=>document.querySelectorAll('[data-task]')[1]?.checked===true,undefined,{timeout:4000});
   assert.equal(await second.task(1).isChecked(),true,'an Ably notification updates the open device immediately');
+  assert.equal(second.state.directReads,directBefore,'clean receivers do not wait for a metadata request');
+  assert.equal(second.state.mediaReads,mediaBefore+1,'Ably fetches fresh content in one Drive request even while list is stale');
+  second.state.staleList=null;
   await second.page.clock.fastForward(16000);
   await second.ready();
   assert.equal(await second.task(1).isChecked(),true,'an open device pulls without Refresh or Sync now');
   await second.page.locator('#edit-plan').click();
   await second.page.locator('#plan-title').fill('Untouched local draft');
-  await first.task(4).check();
-  await first.ready();
+  await saveTask(first,4);
   const secondWritesBeforeDraftCheck=writes;
   await second.page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await second.ready();
@@ -164,14 +175,16 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(writes,secondWritesBeforeDraftCheck);
   second.page.once('dialog',d=>d.accept());
   await second.page.locator('#cancel-top').click();
+  const listsBeforeWarmReload=second.state.listReads;
   await second.page.reload();
+  await second.page.locator('[data-task]').first().waitFor();
   await second.ready();
   assert.equal(await second.task(4).isChecked(),true);
+  assert.equal(second.state.listReads,listsBeforeWarmReload,'returning clean device skips filename discovery');
   first.state.offline=true;
   await first.task(2).check();
-  await first.ready();
-  await second.task(3).check();
-  await second.ready();
+  await first.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='error');
+  await saveTask(second,3);
   assert.equal(writes,5);
   first.state.offline=false;
   await first.page.reload();
@@ -188,7 +201,20 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(await second.task(3).isChecked(),true,'preserves the cloud copy');
   assert.equal(writes,5);
   assert.equal(authRedirects,0);
+  const guarded=await device();
+  await guarded.page.goto(url+'/#ai');
+  await guarded.ready();
+  await guarded.page.waitForFunction(()=>window.__ablyListeners?.length>0);
+  await guarded.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='ok');
+  const writesBeforeMissingEtag=writes;
+  guarded.state.missingEtag=true;
+  await guarded.task(5).check();
+  await guarded.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='error');
+  assert.equal(writes,writesBeforeMissingEtag,'missing ETag must never permit an unconditional Drive overwrite');
+  assert.match(await guarded.page.locator('#drive-status').textContent(),/concurrency token/i);
+  await guarded.page.close();
   console.log('Cross-device progress checks passed: first load, foreground auto-refresh, draft safety and divergent copies.');
+  console.log('Drive conditional-write safety passed: missing ETag fails closed.');
   console.log('Drive browser checks passed at 320, 390, 1024 and 1440px.');
  }finally{await browser?.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

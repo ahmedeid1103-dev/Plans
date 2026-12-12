@@ -22,9 +22,6 @@ module.exports = async function ablyPublish(req, res) {
   if (!auth) return send(res, 401, { error: 'not_connected' });
   if (req.headers.origin !== auth.config.origin) return send(res, 403, { error: 'wrong_origin' });
 
-  const realtime = await driveAuth.getRealtimeContext(req, res);
-  if (!realtime) return send(res, 503, { error: 'realtime_identity_unavailable' });
-
   const apiKey = process.env.ABLY_API_KEY || '';
   const separator = apiKey.indexOf(':');
   const keyName = apiKey.slice(0, separator);
@@ -32,6 +29,9 @@ module.exports = async function ablyPublish(req, res) {
   if (separator <= 0 || keyParts.length !== 2 || !keyParts.every(part => /^[A-Za-z0-9_-]+$/.test(part)) || !apiKey.slice(separator + 1)) {
     return send(res, 503, { error: 'realtime_not_configured' });
   }
+
+  const realtime = await driveAuth.getRealtimeContext(req, res);
+  if (!realtime) return send(res, 503, { error: 'realtime_identity_unavailable' });
 
   try {
     const response = await fetch(

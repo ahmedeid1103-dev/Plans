@@ -94,6 +94,7 @@ window.PLAN_UI_AR = {
   "Not connected": "غير متصل",
   "Sync now": "مزامنة الآن",
   "Disconnect": "إلغاء الربط",
+  "Sign out": "تسجيل الخروج",
   "A different cloud version was found.": "تم العثور على نسخة مختلفة في السحابة.",
   "Use cloud copy": "استخدام نسخة السحابة",
   "Replace cloud copy": "استبدال نسخة السحابة",

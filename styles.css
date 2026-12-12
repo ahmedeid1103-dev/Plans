@@ -607,3 +607,9 @@ html[data-initial-language="ar"] #language .language-thumb{
 .drive-conflict-actions{display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .drive-disconnect{justify-self:start;border:0;background:none;color:var(--muted);font-size:12px;padding:5px 0;text-decoration:underline}
 @media(max-width:380px){.header-actions{gap:6px}}
+
+#plans-shell[hidden], .plans-login[hidden] { display:none; }
+.plans-login { min-height:100svh; display:grid; place-content:center; justify-items:center; gap:12px; padding:24px; }
+.plans-login button { min-height:44px; padding-inline:20px; }
+#plans-login-error { margin:0; max-width:28rem; text-align:center; }
+#plans-login-error:empty { display:none; }
