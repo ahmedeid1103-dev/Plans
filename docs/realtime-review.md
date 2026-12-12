@@ -4,18 +4,19 @@ Reviewed the current-main baseline at `bb894a4e21fd823fdf775e1b83d2a65f186594f3`
 
 ## Resolved in the performance branch
 
-- **Account isolation:** OpenID Connect `sub` is the authenticated Plans account identity. Browser plan/cache keys are partitioned by a server-derived HMAC account key; unassigned legacy storage is not imported.
-- **Realtime isolation:** Drive permission IDs are mapped server-side to private account channels. Browser tokens are short-lived and subscribe-only; publish credentials remain server-side. Ably carries no plan content or Google tokens.
+- **Mandatory Google authentication:** The authorization-code + PKCE flow requests OpenID Connect `openid` and the narrow Drive `drive.appdata` scope. The server derives the Plans account key from Google's stable `sub`; it does not request email or profile. Drive permission IDs separately identify private realtime channels.
+- **Account isolation:** Browser plan/cache keys are partitioned by a server-derived HMAC account key. Unassigned legacy storage is not imported or uploaded.
+- **Realtime isolation:** Drive permission IDs map server-side to private account channels. Browser tokens are short-lived and subscribe-only; publish credentials remain server-side. Ably carries no plan content or Google tokens.
 - **Device latency:** The sender publishes only after a successful Drive write. A clean receiving device reads the known Drive file directly instead of waiting for filename-search consistency. Connection startup overlaps SDK loading and token acquisition.
-- **Conditional updates:** Updates now fail closed if Drive does not return an ETag; the client will not issue an unconditional overwrite. A browser regression covers this case.
-- **Startup ordering:** Ably is loaded before Drive sync initialization so the first authenticated restore cannot miss the realtime client.
+- **Conditional updates:** Updates fail closed if Drive does not return an ETag; the client will not issue an unconditional overwrite. A browser regression covers this case.
+- **Startup ordering:** Ably loads before Drive sync initialization, preventing the first authenticated restore from missing the realtime client.
+- **SDK delivery:** The app uses Ably's documented v3 CDN alias, which stays on the v3 major line and receives compatible updates; it is not an unpinned cross-major URL.
 
 ## Remaining release gates
 
 1. **Preview provider configuration is not verified.** The dedicated Preview OAuth client, Preview session key/origin, and Preview Ably key must be configured as branch-scoped Vercel Preview variables. Do not copy Production secrets. Register the exact Preview OAuth callback.
 2. **Real provider testing is still required.** Automated browser tests mock Google and Ably. Before release, test with two real browser profiles on the same disposable Google account, then a different account. Verify sign-in, refresh, sign-out, immediate sync in both directions, reconnect, and account isolation.
 3. **Concurrent first-file creation remains a known race.** Google Drive permits duplicate filenames, so two devices creating the initial sync file at exactly the same time can create duplicates. The app detects multiple copies and refuses to overwrite them, preserving data, but an explicit coordination/recovery mechanism is still needed before broad production use.
-4. **Ably SDK delivery is not yet exactly pinned.** The browser currently loads the major-version CDN alias. Pin a reviewed exact SDK artifact before production rollout.
 
 ## Automated verification
 

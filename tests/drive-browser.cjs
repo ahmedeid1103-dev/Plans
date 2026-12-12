@@ -132,14 +132,20 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const task=n=>page.locator('[data-task]').nth(n);
    return {page,state,ready,task};
   };
+  const saveTask=async(target,n)=>{
+   const saved=target.page.waitForResponse(response=>
+    response.url().startsWith('https://www.googleapis.com/upload/drive/v3/')&&response.request().method()==='PATCH');
+   await target.task(n).check();
+   await saved;
+   await target.ready();
+  };
   const first=await device(), second=await device();
   await second.page.clock.install();
   await first.page.goto(url+'/?drive=connected#ai');
   await first.ready();
   await first.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   assert.equal(writes,1);
-  await first.task(0).check();
-  await first.ready();
+  await saveTask(first,0);
   assert.equal(writes,2);
   assert.equal(await first.page.locator('#drive-status').textContent(),'All changes synced');
   await second.page.goto(url+'/#ai');
@@ -149,8 +155,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(writes,2,'a clean device never overwrites newer progress');
   second.state.staleList=String(version);
   const directBefore=second.state.directReads, mediaBefore=second.state.mediaReads;
-  await first.task(1).check();
-  await first.ready();
+  await saveTask(first,1);
   assert.equal(writes,3);
   await second.page.waitForFunction(()=>document.querySelectorAll('[data-task]')[1]?.checked===true,undefined,{timeout:4000});
   assert.equal(await second.task(1).isChecked(),true,'an Ably notification updates the open device immediately');
@@ -162,8 +167,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(await second.task(1).isChecked(),true,'an open device pulls without Refresh or Sync now');
   await second.page.locator('#edit-plan').click();
   await second.page.locator('#plan-title').fill('Untouched local draft');
-  await first.task(4).check();
-  await first.ready();
+  await saveTask(first,4);
   const secondWritesBeforeDraftCheck=writes;
   await second.page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await second.ready();
@@ -179,9 +183,8 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(second.state.listReads,listsBeforeWarmReload,'returning clean device skips filename discovery');
   first.state.offline=true;
   await first.task(2).check();
-  await first.ready();
-  await second.task(3).check();
-  await second.ready();
+  await first.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='error');
+  await saveTask(second,3);
   assert.equal(writes,5);
   first.state.offline=false;
   await first.page.reload();
