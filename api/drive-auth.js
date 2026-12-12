@@ -1,6 +1,7 @@
 const { randomBytes, createHash, createHmac, createCipheriv, createDecipheriv, timingSafeEqual } = require('node:crypto');
 const TOKEN = 'https://oauth2.googleapis.com/token';
-const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SCOPES = ['openid', DRIVE_SCOPE];
 const FLOW = '__Host-plans-drive-flow';
 const SESSION = '__Host-plans-drive-session';
 const LIVE = '__Host-plans-drive-live';
@@ -50,6 +51,17 @@ async function token(config, params) {
 function channelFor(config, permissionId) {
   return 'plans:' + createHmac('sha256', config.key).update(config.origin + ':' + permissionId).digest('hex');
 }
+async function googleSubject(accessToken) {
+  if (typeof accessToken !== 'string' || !accessToken) return null;
+  const result = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+    headers: { Authorization: 'Bearer ' + accessToken },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!result.ok) return null;
+  const subject = (await result.json()).sub;
+  return typeof subject === 'string' && subject.length > 0 && subject.length <= 255
+    && /^[A-Za-z0-9._-]+$/.test(subject) ? subject : null;
+}
 async function drivePermissionId(accessToken) {
   if (typeof accessToken !== 'string' || !accessToken) return null;
   const result = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)', {
@@ -93,12 +105,16 @@ module.exports = async function driveAuth(req, res) {
     try {
       const result = await token(config, { grant_type: 'authorization_code', code: query.get('code'),
         redirect_uri: config.redirect, code_verifier: flow.verifier });
-      if (!result.ok || !result.data.refresh_token || !result.data.scope?.split(' ').includes(SCOPE)) {
+      const grantedScopes = new Set((result.data.scope || '').split(/\s+/).filter(Boolean));
+      if (!result.ok || !result.data.refresh_token || typeof result.data.access_token !== 'string'
+        || !SCOPES.every(scope => grantedScopes.has(scope))) {
         return redirect('/?drive=not-connected', [expiredFlow]);
       }
+      const subject = await googleSubject(result.data.access_token);
+      if (!subject) return redirect('/?drive=not-connected', [expiredFlow]);
       const permissionId = await drivePermissionId(result.data.access_token);
       if (!permissionId) return redirect('/?drive=not-connected', [expiredFlow]);
-      const accountKey = createHmac('sha256', config.key).update('plans-account:' + config.origin + ':' + permissionId).digest('hex');
+      const accountKey = createHmac('sha256', config.key).update('plans-account:' + config.origin + ':' + subject).digest('hex');
       const ttl = Math.min(90 * DAY, Number(result.data.refresh_token_expires_in) || 90 * DAY);
       return redirect('/?drive=connected', [expiredFlow, issue(config, SESSION, { refresh: result.data.refresh_token, accountKey, realtimeChannel: channelFor(config, permissionId), realtimeUntil: Date.now() + LIVE_TTL * 1000, clientId: 'plans-' + randomBytes(16).toString('hex') }, ttl)]);
     } catch { return redirect('/?drive=unavailable', [expiredFlow]); }
@@ -111,7 +127,7 @@ module.exports = async function driveAuth(req, res) {
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.search = new URLSearchParams({ client_id: config.id, redirect_uri: config.redirect, response_type: 'code',
-      scope: SCOPE, access_type: 'offline', prompt: 'consent', state, code_challenge: challenge, code_challenge_method: 'S256' });
+      scope: SCOPES.join(' '), access_type: 'offline', prompt: 'select_account consent', state, code_challenge: challenge, code_challenge_method: 'S256' });
     res.setHeader('Set-Cookie', issue(config, FLOW, { state, verifier }, 600));
     return send(200, { url: url.toString() });
   }

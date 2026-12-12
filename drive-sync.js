@@ -31,6 +31,7 @@ async function findSignaledFile(previous){
 }
 async function readFile(id,{allowMissing=false}={}){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:headers(),cache:'no-store'});if(allowMissing&&(r.status===404||r.status===410))return null;if(!r.ok)throw new Error('Could not download your cloud copy.');return {payload:normalize(await r.json()),etag:r.headers.get('etag')};}
 async function writeFile(id,payload,etag){
+ if(id&&(!etag||!etag.trim()))throw new Error('Google Drive did not provide a concurrency token. No changes were written. Try again.');
  const boundary='plans_sync_boundary_'+Math.random().toString(36).slice(2);
  const metadata=JSON.stringify({name:FILE_NAME,mimeType:'application/json',...(id?{}:{parents:['appDataFolder']})});
  const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+metadata+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(payload)+'\r\n--'+boundary+'--';

@@ -93,7 +93,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const context=await browser.newContext({viewport:{width:390,height:844}});
    const page=await context.newPage();
    livePages.push(page);
-   const state={offline:false,staleList:null,directReads:0,mediaReads:0,listReads:0};
+   const state={offline:false,staleList:null,directReads:0,mediaReads:0,listReads:0,missingEtag:false};
    await page.route('https://cdn.ably.com/lib/ably.min-3.js',route=>route.fulfill({contentType:'application/javascript',body:ablyMock}));
    await page.route('**/api/ably-token*',route=>route.fulfill({status:200,json:{token:'test.jwt.signature',channel:'plans:'+'a'.repeat(64)}}));
    await page.route('**/api/ably-publish',async route=>{
@@ -111,7 +111,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     if(state.offline)return route.abort();
     const meta={id:'shared-file',version:String(version)};
     const address=new URL(route.request().url());
-    if(address.searchParams.get('alt')==='media'){state.mediaReads++;return route.fulfill({headers:{etag:'"'+version+'"'},json:cloud});}
+    if(address.searchParams.get('alt')==='media'){state.mediaReads++;return route.fulfill({headers:state.missingEtag?{}:{etag:'"'+version+'"'},json:cloud});}
     if(address.pathname.endsWith('/shared-file')){
      state.directReads++;
      return route.fulfill({json:{...meta,name:'plans-sync-v1.json',trashed:false}});
@@ -198,7 +198,20 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(await second.task(3).isChecked(),true,'preserves the cloud copy');
   assert.equal(writes,5);
   assert.equal(authRedirects,0);
+  const guarded=await device();
+  await guarded.page.goto(url+'/#ai');
+  await guarded.ready();
+  await guarded.page.waitForFunction(()=>window.__ablyListeners?.length>0);
+  await guarded.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='ok');
+  const writesBeforeMissingEtag=writes;
+  guarded.state.missingEtag=true;
+  await guarded.task(5).check();
+  await guarded.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='error');
+  assert.equal(writes,writesBeforeMissingEtag,'missing ETag must never permit an unconditional Drive overwrite');
+  assert.match(await guarded.page.locator('#drive-status').textContent(),/concurrency token/i);
+  await guarded.page.close();
   console.log('Cross-device progress checks passed: first load, foreground auto-refresh, draft safety and divergent copies.');
+  console.log('Drive conditional-write safety passed: missing ETag fails closed.');
   console.log('Drive browser checks passed at 320, 390, 1024 and 1440px.');
  }finally{await browser?.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

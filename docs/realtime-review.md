@@ -1,14 +1,24 @@
-# Plans realtime review
-Reviewed main at bb894a4e21fd823fdf775e1b83d2a65f186594f3. The feature on current main is different from the earlier draft #23; this branch does not import that older implementation.
+# Plans realtime release review
 
-## Findings
-1. **Release verification blocker — Preview OAuth is missing.** Vercel lists ABLY_API_KEY for Preview and Production, but all four Google Drive/session settings are Production-only. Scope GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, PLANS_DRIVE_SESSION_KEY and PLANS_DRIVE_ORIGIN to the Preview branch, and register its exact callback with a Google OAuth test client. Do not copy production secrets or use production Drive data for smoke testing.
-2. **High — Browser data isn't scoped to the Google account.** drive-sync.js uses fixed localStorage keys. After a disconnect, plan data stays in the same storage; connecting another Google account can upload it into a newly connected Drive. Partition the plan/cache keys by server-verified account and leave unassigned legacy data untouched unless explicitly imported. This is a launch requirement for the Google login branch.
-3. **Medium — Concurrent cloud-file creation isn't serialized.** Two devices connecting to an empty appDataFolder can both create the singleton file. Duplicate detection fails safely but can halt sync. Move first-file creation behind a per-account coordination mechanism before broad use.
-4. **Medium — Save concurrency lacks fail-closed behavior if an ETag is unavailable.** drive-sync.js has a check-then-write gap when the download returns no usable ETag. Verify live Google Drive conditional-write behavior before relying on this protection, then fail safely or serialize writes.
-5. **Low — SDK asset and test boundary.** ably-sync.js uses a mutable major-version CDN URL, and the two-device tests mock the SDK. Pin and verify a reviewed artifact or use a pinned self-hosted build. Keep a real-provider smoke test for connection, task completion in both directions, reconnect, and isolation between Google accounts.
+Reviewed the current-main baseline at `bb894a4e21fd823fdf775e1b83d2a65f186594f3` and the follow-up work on `perf/ably-sync-latency`.
 
-## Verified
-- 17 Node tests passed. Drive browser regression passed at 320, 390, 1024 and 1440 px; it uses mocked Google and Ably.
-- Server code uses ABLY_API_KEY only in API functions. Browsers get a short-lived subscribe-only JWT for an account-derived channel. Ably messages don't contain plan content. Keep the API key server-only and limited to the required channel namespace; rotate it if actually passed to a browser or published.
-- Initial preview was deployed and marked Ready. Vercel protects the preview; application-level Google/Ably test with two real browsers is not verified. No merge or production change from this review.
+## Resolved in the performance branch
+
+- **Account isolation:** OpenID Connect `sub` is the authenticated Plans account identity. Browser plan/cache keys are partitioned by a server-derived HMAC account key; unassigned legacy storage is not imported.
+- **Realtime isolation:** Drive permission IDs are mapped server-side to private account channels. Browser tokens are short-lived and subscribe-only; publish credentials remain server-side. Ably carries no plan content or Google tokens.
+- **Device latency:** The sender publishes only after a successful Drive write. A clean receiving device reads the known Drive file directly instead of waiting for filename-search consistency. Connection startup overlaps SDK loading and token acquisition.
+- **Conditional updates:** Updates now fail closed if Drive does not return an ETag; the client will not issue an unconditional overwrite. A browser regression covers this case.
+- **Startup ordering:** Ably is loaded before Drive sync initialization so the first authenticated restore cannot miss the realtime client.
+
+## Remaining release gates
+
+1. **Preview provider configuration is not verified.** The dedicated Preview OAuth client, Preview session key/origin, and Preview Ably key must be configured as branch-scoped Vercel Preview variables. Do not copy Production secrets. Register the exact Preview OAuth callback.
+2. **Real provider testing is still required.** Automated browser tests mock Google and Ably. Before release, test with two real browser profiles on the same disposable Google account, then a different account. Verify sign-in, refresh, sign-out, immediate sync in both directions, reconnect, and account isolation.
+3. **Concurrent first-file creation remains a known race.** Google Drive permits duplicate filenames, so two devices creating the initial sync file at exactly the same time can create duplicates. The app detects multiple copies and refuses to overwrite them, preserving data, but an explicit coordination/recovery mechanism is still needed before broad production use.
+4. **Ably SDK delivery is not yet exactly pinned.** The browser currently loads the major-version CDN alias. Pin a reviewed exact SDK artifact before production rollout.
+
+## Automated verification
+
+- GitHub Actions runs JavaScript syntax checks, Node regression tests, and Playwright browser tests.
+- The browser suite covers responsive layouts, mandatory sign-in UI, account-key partitioning, cross-tab sign-out, Drive conflict handling, Ably notification flow, and ETag fail-closed behavior.
+- These mocks prove application behavior, not live Google OAuth/Drive or live Ably network behavior.

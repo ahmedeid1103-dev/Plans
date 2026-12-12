@@ -10,9 +10,10 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   Object.assign(process.env,{PLANS_DRIVE_ORIGIN:origin,PLANS_DRIVE_SESSION_KEY:Buffer.alloc(32,1).toString('base64url'),
     GOOGLE_DRIVE_CLIENT_ID:'test-client',GOOGLE_DRIVE_CLIENT_SECRET:'test-only'});
   const calls=[];
-  let response={access_token:'initial-access',refresh_token:'test-refresh',scope:'https://www.googleapis.com/auth/drive.appdata'};
+  let response={access_token:'initial-access',refresh_token:'test-refresh',scope:'openid https://www.googleapis.com/auth/drive.appdata'};
   let responseStatus=200;
   global.fetch=async(url,options)=>{
+    if(url==='https://openidconnect.googleapis.com/v1/userinfo')return new Response(JSON.stringify({sub:'test-subject'}));
     if(url.includes('/drive/v3/about'))return new Response(JSON.stringify({user:{permissionId:'test-account'}}));
     assert.equal(url,'https://oauth2.googleapis.com/token');
     calls.push(options.body);
@@ -30,6 +31,8 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   const start=await request('connect');
   const link=new URL(JSON.parse(start.body).url);
   assert.equal(link.searchParams.get('access_type'),'offline');
+  assert.ok(link.searchParams.get('scope').split(' ').includes('openid'));
+  assert.match(link.searchParams.get('prompt'),/select_account/);
   assert.equal(link.searchParams.get('redirect_uri'),origin+'/api/drive-auth?action=callback');
   const flow=start.headers['Set-Cookie'].split(';')[0];
   const state=link.searchParams.get('state');
@@ -50,6 +53,7 @@ test('Google consent, protected session restore, expiry and disconnect', async t
   assert.equal(handler.getAuthorizedDriveSession({headers:{host:'plans.example',cookie:'__Host-plans-drive-session=corrupt'}}),null);
   const identity=JSON.parse((await request('session',{cookie:stored})).body);
   assert.match(identity.accountKey,/^[a-f0-9]{64}$/);
+  assert.equal(identity.accountKey,createHmac('sha256',Buffer.alloc(32,1)).update('plans-account:'+origin+':test-subject').digest('hex'));
   response={access_token:'test-access',expires_in:3600};
   const restored=await request('token',{cookie:stored});
   assert.equal(restored.headers['Cache-Control'],'no-store');
@@ -96,7 +100,7 @@ test('realtime channels are stable per Google Drive owner and reuse the verified
         return new Response(JSON.stringify({
           access_token: 'access-' + options.body.get('code'),
           refresh_token: options.body.get('code'),
-          scope: 'https://www.googleapis.com/auth/drive.appdata',
+          scope: 'openid https://www.googleapis.com/auth/drive.appdata',
         }));
       }
       tokenCalls++;
@@ -104,6 +108,11 @@ test('realtime channels are stable per Google Drive owner and reuse the verified
         access_token: 'access-' + options.body.get('refresh_token'),
         expires_in: 3600,
       }));
+    }
+    if (url === 'https://openidconnect.googleapis.com/v1/userinfo') {
+      const access = options.headers.Authorization.slice('Bearer '.length);
+      const subject = access.includes('account-a') ? 'stable-subject-a' : 'stable-subject-b';
+      return new Response(JSON.stringify({ sub: subject }));
     }
     if (url === 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)') {
       accountCalls++;
