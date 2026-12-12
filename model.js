@@ -17,11 +17,16 @@ function seedPlans(seeds){
 }
 const baseline=seedPlans(LEGACY);
 function migrate(payload,seeds){
- if(!payload||![1,2,3].includes(payload.version))throw Error('Unsupported storage version.');
+ if(!payload||![1,2,3,4].includes(payload.version))throw Error('Unsupported storage version.');
  let plans=validate(payload.plans);
  if(payload.version===1)plans=plans.filter(p=>!baseline.some(old=>old.id===p.id&&JSON.stringify(old)===JSON.stringify(p)));
- if(payload.version<3&&Array.isArray(seeds)){
-  const additions=seedPlans(seeds).filter(p=>p.id==='nextjs-twf'&&!plans.some(existing=>existing.id===p.id));
+ if(Array.isArray(seeds)){
+  const migrationIds=payload.version<3
+   ? ['nextjs-twf','ai-engineering-workflow']
+   : payload.version<4
+    ? ['ai-engineering-workflow']
+    : [];
+  const additions=seedPlans(seeds).filter(p=>migrationIds.includes(p.id)&&!plans.some(existing=>existing.id===p.id));
   if(additions.length)plans=validate([...plans,...additions]);
  }
  return plans;
@@ -38,7 +43,7 @@ function persist(storage,plans,snapshot){
  try{
  const current=storage.getItem(KEY);
  if(snapshot.raw===undefined?current!==null:current!==snapshot.raw)return {...snapshot,state:'conflict'};
- const next=JSON.stringify({version:3,plans:validate(plans)});
+ const next=JSON.stringify({version:4,plans:validate(plans)});
  if(current!==next)storage.setItem(KEY,next);
  return {raw:next,state:'ready'};
  }catch{return {...snapshot,state:'unavailable'};}
