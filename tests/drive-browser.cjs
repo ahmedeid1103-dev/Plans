@@ -111,7 +111,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     if(state.offline)return route.abort();
     const meta={id:'shared-file',version:String(version)};
     const address=new URL(route.request().url());
-    if(address.searchParams.get('alt')==='media'){state.mediaReads++;return route.fulfill({headers:state.missingEtag?{}:{etag:'"'+version+'"'},json:cloud});}
+    if(address.searchParams.get('alt')==='media'){state.mediaReads++;return route.fulfill({headers:state.missingEtag?{}:{etag:'"'+version+'"','access-control-expose-headers':'ETag'},json:cloud});}
     if(address.pathname.endsWith('/shared-file')){
      state.directReads++;
      return route.fulfill({json:{...meta,name:'plans-sync-v1.json',trashed:false}});
