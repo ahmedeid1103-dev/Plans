@@ -1,7 +1,7 @@
 name: Plans regression tests
 on:
   push:
-    branches: [feature/**]
+    branches: [feature/**, perf/**]
   pull_request:
     branches: [main]
 permissions:
