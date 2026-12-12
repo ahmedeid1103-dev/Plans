@@ -73,11 +73,17 @@ test('localization covers the TWF Product Development Master Plan',()=>{
  const roadmap=initial.find(p=>p.id==='twf-development-master-plan');
  assert.equal(l.plan(roadmap,'title'),'الخطة الرئيسية لتطوير منتج TWF');
  assert.notEqual(l.plan(roadmap,'description'),roadmap.description);
+ assert.notEqual(l.plan(roadmap,'duration'),roadmap.duration);
  assert.notEqual(l.plan(roadmap,'intro'),roadmap.intro);
- assert.notEqual(l.phase(roadmap,roadmap.phases[0],'title'),roadmap.phases[0].title);
- assert.notEqual(l.phase(roadmap,roadmap.phases[0],'practice'),roadmap.phases[0].practice);
- assert.notEqual(l.task(roadmap,roadmap.phases[0],roadmap.phases[0].tasks[0],'title'),roadmap.phases[0].tasks[0].title);
- assert.notEqual(l.task(roadmap,roadmap.phases[0],roadmap.phases[0].tasks[0],'description'),roadmap.phases[0].tasks[0].description);
+ for(const phase of roadmap.phases){
+  assert.notEqual(l.phase(roadmap,phase,'title'),phase.title);
+  assert.notEqual(l.phase(roadmap,phase,'time'),phase.time);
+  assert.notEqual(l.phase(roadmap,phase,'practice'),phase.practice);
+  for(const item of phase.tasks){
+   assert.notEqual(l.task(roadmap,phase,item,'title'),item.title);
+   assert.notEqual(l.task(roadmap,phase,item,'description'),item.description);
+  }
+ }
 });
 test('v1 migration removes only untouched old sample plans and adds current roadmaps',()=>{
  const old=M.seedPlans(require('./legacy-seeds.json'));
