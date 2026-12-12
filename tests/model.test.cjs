@@ -40,7 +40,7 @@ test('safe URLs and validation',()=>{
 test('copy resets progress with unique ids and retains resource links',()=>{
  let i=0;const p=M.copyPlan(initial[1],()=> 'new-'+(++i));
  assert.equal(p.phases[0].tasks[0].done,false);assert.ok(p.phases[0].tasks[0].resourceUrl);
- assert.equal(M.validate([...initial,p]).length,4);
+ assert.equal(M.validate([...initial,p]).length,5);
 });
 test('localization covers the new TWF roadmap',()=>{
  const l=L.translator('ar',window.PLAN_UI_AR,window.PLAN_SEED_AR,initial);
@@ -59,6 +59,15 @@ test('localization covers the AI Engineering & Codex roadmap',()=>{
  assert.notEqual(l.task(roadmap,roadmap.phases[0],roadmap.phases[0].tasks[0],'title'),roadmap.phases[0].tasks[0].title);
  assert.notEqual(l.phase(roadmap,roadmap.phases[0],'practice'),roadmap.phases[0].practice);
 });
+test('localization covers the Plans development roadmap',()=>{
+ const l=L.translator('ar',window.PLAN_UI_AR,window.PLAN_SEED_AR,initial);
+ const roadmap=initial.find(p=>p.id==='plans-development-roadmap');
+ assert.equal(l.plan(roadmap,'title'),'خارطة تطوير Plans');
+ assert.notEqual(l.phase(roadmap,roadmap.phases[0],'title'),roadmap.phases[0].title);
+ assert.notEqual(l.phase(roadmap,roadmap.phases[0],'practice'),roadmap.phases[0].practice);
+ assert.notEqual(l.task(roadmap,roadmap.phases[0],roadmap.phases[0].tasks[0],'title'),roadmap.phases[0].tasks[0].title);
+ assert.notEqual(l.task(roadmap,roadmap.phases[0],roadmap.phases[0].tasks[0],'description'),roadmap.phases[0].tasks[0].description);
+});
 test('v1 migration removes only untouched old sample plans and adds current roadmaps',()=>{
  const old=M.seedPlans(require('./legacy-seeds.json'));
  const clean=M.migrate({version:1,plans:old},seeds);
@@ -68,7 +77,7 @@ test('v1 migration removes only untouched old sample plans and adds current road
  assert.ok(clean.some(p=>p.id==='ai-engineering-workflow'));
  assert.ok(clean.some(p=>p.id==='plans-development-roadmap'));
  old[0].phases[0].tasks[0].done=true;old[1].title='Edited work plan';old[2].phases[0].tasks[0].done=true;
- const migrated=M.migrate({version:1,plans:old},seeds);assert.equal(migrated.length,5);
+ const migrated=M.migrate({version:1,plans:old},seeds);assert.equal(migrated.length,6);
  assert.equal(migrated[0].phases[0].tasks[0].done,true);assert.equal(migrated[1].title,'Edited work plan');assert.equal(migrated[2].phases[0].tasks[0].done,true);
 });
 test('existing v2 users receive all newer roadmaps once without losing saved progress',()=>{

@@ -224,6 +224,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(writes,writesBeforeLegacyMigration,'loading a legacy cloud copy does not upload automatically');
   await legacy.page.click('#back');
   await legacy.page.locator('[data-plan="ai-engineering-workflow"]').waitFor();
+  await legacy.page.locator('[data-plan="plans-development-roadmap"]').waitFor();
   assert.equal(await legacy.page.locator('.plan').count(),4,'the Codex and Plans development roadmaps are added to a v3 Drive copy');
   await legacy.page.locator('[data-plan="ai"]').click();
   await legacy.page.locator('#detail-title').waitFor();
