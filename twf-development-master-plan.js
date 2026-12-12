@@ -116,6 +116,13 @@
       ])
   ];
 
+  Object.assign(window.PLAN_SEED_AR, {
+    "TWF Product Development Master Plan": "الخطة الرئيسية لتطوير منتج TWF",
+    "A complete, gated roadmap for finishing V8 and Tasks, strengthening workspaces and collaboration, then delivering projects, notifications, reporting, integrations and production readiness.": "خارطة تنفيذ متكاملة بمراحل اعتماد لإنهاء V8 والمهام وتعزيز مساحات العمل والتعاون ثم تقديم المشاريع والإشعارات والتقارير والتكاملات والجاهزية للإنتاج.",
+    "10 phases · milestone-based": "١٠ مراحل · حسب الإنجاز",
+    "Follow the phases in order and verify the repository before each milestone. Current snapshot: feature/design-system-v8 contains the V8 foundation and workspace work; Stage 4 R4 (My Tasks / My Requests) is the final implementation scope on that branch and must be completed before one reviewed PR into develop. Start later milestones from the updated develop branch. TWF is an Arabic-first multi-workspace modular monolith using Next.js App Router, TypeScript, PostgreSQL/Drizzle and Better Auth. Keep Owner/Admin/Member workspace roles fixed; Platform Super Admin is separate. First rollout is Work-only; Family/Friends remain deferred. main is production, develop is preview integration. No Vercel deployment, production migration, permission expansion, new dependency or schema change without explicit approval. Preserve tenant isolation, existing user data, V8 design decisions and all repository-specific guardrails.": "اتبع المراحل بالترتيب وتحقق من المستودع قبل كل إنجاز. الوضع الحالي: يحتوي feature/design-system-v8 على أساس V8 وأعمال مساحات العمل؛ وتُعد Stage 4 R4 (مهامي / طلباتي) آخر نطاق تنفيذ على هذا الفرع ويجب إكمالها قبل فتح PR واحد إلى develop بعد المراجعة. ابدأ المراحل التالية من develop بعد تحديثه. TWF تطبيق عربي أولًا متعدد مساحات العمل وبمعمارية Modular Monolith باستخدام Next.js App Router وTypeScript وPostgreSQL/Drizzle وBetter Auth. حافظ على أدوار المالك والمسؤول والعضو، مع فصل Super Admin الخاص بالمنصة. الإطلاق الأول للعمل فقط، والعائلة والأصدقاء مؤجلان. main للإنتاج وdevelop للتكامل والمعاينة. لا تنفذ نشر Vercel أو ترحيل إنتاج أو توسيع صلاحيات أو إضافة اعتماديات أو تغيير مخطط دون موافقة صريحة. حافظ على عزل المساحات وبيانات المستخدمين وقرارات V8 وضوابط المستودع."
+  });
+
   window.PLAN_SEEDS.push({
     id: "twf-development-master-plan",
     category: "Work",
