@@ -212,7 +212,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await guarded.page.waitForFunction(()=>document.querySelector('#drive-status')?.dataset.state==='error');
   assert.equal(writes,writesBeforeMissingEtag,'missing ETag must never permit an unconditional Drive overwrite');
   assert.match(await guarded.page.locator('#drive-status').textContent(),/concurrency token/i);
-  const legacyPlans=await guarded.page.evaluate(()=>window.PlansModel.seedPlans(window.PLAN_SEEDS.filter(plan=>plan.id!=='ai-engineering-workflow')));
+  const legacyPlans=await guarded.page.evaluate(()=>window.PlansModel.seedPlans(window.PLAN_SEEDS.filter(plan=>plan.id!=='ai-engineering-workflow'&&plan.id!=='plans-development-roadmap')));
   legacyPlans[0].phases[0].tasks[0].done=true;
   cloud={version:3,plans:legacyPlans};
   const writesBeforeLegacyMigration=writes;
@@ -224,12 +224,13 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(writes,writesBeforeLegacyMigration,'loading a legacy cloud copy does not upload automatically');
   await legacy.page.click('#back');
   await legacy.page.locator('[data-plan="ai-engineering-workflow"]').waitFor();
-  assert.equal(await legacy.page.locator('.plan').count(),3,'the Codex roadmap is added to a v3 Drive copy');
+  assert.equal(await legacy.page.locator('.plan').count(),4,'the Codex and Plans development roadmaps are added to a v3 Drive copy');
   await legacy.page.locator('[data-plan="ai"]').click();
   await legacy.page.locator('#detail-title').waitFor();
   await saveTask(legacy,1);
-  assert.equal(cloud.version,4,'the next explicit save upgrades the Drive copy to schema v4');
+  assert.equal(cloud.version,5,'the next explicit save upgrades the Drive copy to schema v5');
   assert.ok(cloud.plans.some(plan=>plan.id==='ai-engineering-workflow'));
+  assert.ok(cloud.plans.some(plan=>plan.id==='plans-development-roadmap'));
   assert.equal(writes,writesBeforeLegacyMigration+1);
   await legacy.page.close();
   await guarded.page.close();

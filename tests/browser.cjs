@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-auth?')){const action=new URL(req.url,'http://localhost').searchParams.get('action');res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(action==='session'?{accountKey:'a'.repeat(64)}:{accountKey:'a'.repeat(64),accessToken:'test-access',expiresIn:3600}));}const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','nextjs-plan.js','codex-engineering-plan.js','i18n.js','model.js','locale.js','views.js','plans-auth.js','ably-sync.js','drive-sync.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
+const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-auth?')){const action=new URL(req.url,'http://localhost').searchParams.get('action');res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(action==='session'?{accountKey:'a'.repeat(64)}:{accountKey:'a'.repeat(64),accessToken:'test-access',expiresIn:3600}));}const name=req.url.split('?')[0].slice(1)||'index.html';if(!['index.html','styles.css','app.js','data.js','nextjs-plan.js','codex-engineering-plan.js','plans-development-roadmap.js','i18n.js','model.js','locale.js','views.js','plans-auth.js','ably-sync.js','drive-sync.js','assets/plans-icon.svg','assets/plans-favicon.svg'].includes(name)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',mime[path.extname(name)]);res.end(fs.readFileSync(path.join(root,name)));});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port;
@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
    assert.ok(box.left>=-1&&box.right<=await page.evaluate(()=>innerWidth)+1,label+' language switch fits viewport');
    assert.ok(box.thumbLeft>=box.left&&box.thumbRight<=box.right,label+' language indicator stays inside its control');
   };
-  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();await p.locator('[data-plan="ai-engineering-workflow"]').waitFor();assert.equal(await p.locator('.plan').count(),3);
+  await p.goto(url);await p.locator('[data-plan="ai"]').waitFor();await p.locator('[data-plan="nextjs-twf"]').waitFor();await p.locator('[data-plan="ai-engineering-workflow"]').waitFor();await p.locator('[data-plan="plans-development-roadmap"]').waitFor();assert.equal(await p.locator('.plan').count(),4);
   const faviconHref=await p.locator('link[rel="icon"]').getAttribute('href');assert.equal(faviconHref,'assets/plans-favicon.svg');
   const faviconSource=fs.readFileSync(path.join(root,faviconHref),'utf8');assert.match(faviconSource,/fill="#000000"/);assert.match(faviconSource,/stroke="#FFFFFF"/);assert.match(faviconSource,/viewBox="0 0 32 32"/);
   const headerAtHome=await headerGeometry();assert.equal(headerAtHome.gutter,'stable both-edges');
@@ -92,6 +92,16 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   assert.match(await p.locator('.practice').first().innerText(),/الناتج/);
   await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
   report('10-week AI Engineering & Codex roadmap, 40 official resource links, Arabic and English rendering');
+  await p.locator('[data-plan="plans-development-roadmap"]').click();await p.locator('#detail-title').waitFor();
+  assert.equal(await p.locator('#detail-content article').count(),6);assert.equal(await p.locator('[data-task]').count(),24);assert.equal(await p.locator('.course-link').count(),24);
+  assert.match(await p.locator('#detail-title').innerText(),/Plans Development Roadmap/);
+  assert.match(await p.locator('.course-link').first().getAttribute('href'),/^https:\/\/github\.com\/ahmedeid1103-dev\/Plans\/issues\/26/);
+  await p.click('#language [aria-pressed="false"]');
+  assert.match(await p.locator('#detail-title').innerText(),/خارطة تطوير Plans/);
+  assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/مراجعة أساس Neon/);
+  assert.match(await p.locator('.roadmap-task strong').first().innerText(),/حافظ على مساحة عمل H1/);
+  await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
+  report('six-phase Plans development roadmap, 24 linked milestones, bilingual rendering and schema-safe seed delivery');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
