@@ -39,9 +39,7 @@ function upgradeTWFPlan(existing,seed){
     target=phases.length;
     phases.push({id:'twf-carry-forward-phase',title:'Carried-forward personal work',time:'',practice:'User-created tasks retained during the roadmap update.',tasks:[]});
    }
-   const prefix='Carried forward from previous phase "'+oldPhase.title+'".';
-   const description=[prefix,oldTask.description].filter(Boolean).join(' ').slice(0,500);
-   phases[target].tasks.push({...oldTask,description});
+   phases[target].tasks.push({...oldTask});
   }
  });
  return validate([{
