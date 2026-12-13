@@ -144,8 +144,9 @@ test('v6 migration upgrades the existing TWF plan in place and preserves progres
  const legacyTasks=[],expected=[];let index=0;
  for(const phase of seed.phases)for(const item of phase.tasks)for(const oldId of item.legacyIds||[]){
   const done=index%2===0;
-  legacyTasks.push({id:oldId,title:'Legacy task '+index,description:'Legacy description '+index,resourceUrl:item.resourceUrl||'',done});
-  expected.push({id:item.id,done});index++;
+  const resourceUrl='https://example.com/legacy-'+index;
+  legacyTasks.push({id:oldId,title:'Legacy task '+index,description:'Legacy description '+index,resourceUrl,done});
+  expected.push({id:item.id,done,resourceUrl});index++;
  }
  assert.equal(index,40);
  const custom={id:'user-added-twf-task',title:'My carried-forward task',description:'Keep my own note.',resourceUrl:'https://example.com/custom',done:true};
@@ -155,7 +156,7 @@ test('v6 migration upgrades the existing TWF plan in place and preserves progres
  const twf=migrated.find(p=>p.id==='twf-development-master-plan');
  assert.ok(twf);assert.equal(twf.phases.length,18);
  const newTasks=twf.phases.flatMap(p=>p.tasks);
- for(const item of expected)assert.equal(newTasks.find(t=>t.id===item.id)?.done,item.done,'preserves progress for '+item.id);
+ for(const item of expected){const migratedTask=newTasks.find(t=>t.id===item.id);assert.equal(migratedTask?.done,item.done,'preserves progress for '+item.id);assert.equal(migratedTask?.resourceUrl,item.resourceUrl,'preserves resource link for '+item.id);}
  assert.ok(twf.phases[6].tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content in its related stage');
  assert.equal(twf.title,oldTWF.title);assert.equal(twf.category,oldTWF.category);assert.equal(twf.link,oldTWF.link);
  assert.equal(twf.description,seed.description);
