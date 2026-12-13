@@ -156,7 +156,7 @@ test('v6 migration upgrades the existing TWF plan in place and preserves progres
  assert.ok(twf);assert.equal(twf.phases.length,18);
  const newTasks=twf.phases.flatMap(p=>p.tasks);
  for(const item of expected)assert.equal(newTasks.find(t=>t.id===item.id)?.done,item.done,'preserves progress for '+item.id);
- assert.ok(twf.phases[6].tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title),'preserves a user-added task in its related stage');
+ assert.ok(twf.phases[6].tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content in its related stage');
  assert.equal(twf.title,oldTWF.title);assert.equal(twf.category,oldTWF.category);assert.equal(twf.link,oldTWF.link);
  assert.equal(twf.description,seed.description);
  assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
