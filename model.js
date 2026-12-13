@@ -20,6 +20,7 @@ function upgradeTWFPlan(existing,seed){
  const rawTasks=seed.phases.flatMap(phase=>phase.tasks);
  const legacyIds=new Set(rawTasks.flatMap(task=>Array.isArray(task.legacyIds)?task.legacyIds:[]));
  const oldTasks=existing.phases.flatMap(phase=>phase.tasks);
+ const newTaskIds=new Set(fresh.phases.flatMap(phase=>phase.tasks.map(task=>task.id)));
  const oldById=new Map(oldTasks.map(task=>[task.id,task]));
  const consumed=new Set();
  const phases=fresh.phases.map((phase,phaseIndex)=>({...phase,tasks:phase.tasks.map((task,taskIndex)=>{
@@ -32,7 +33,7 @@ function upgradeTWFPlan(existing,seed){
  const legacyPhaseTargets=[6,0,4,6,7,9,11,12,15,17];
  existing.phases.forEach((oldPhase,oldPhaseIndex)=>{
   for(const oldTask of oldPhase.tasks){
-   if(legacyIds.has(oldTask.id)||consumed.has(oldTask.id))continue;
+   if(legacyIds.has(oldTask.id)||newTaskIds.has(oldTask.id)||consumed.has(oldTask.id))continue;
    let target=legacyPhaseTargets[oldPhaseIndex]??17;
    if(phases[target].tasks.length>=200)target=phases.findIndex(phase=>phase.tasks.length<200);
    if(target<0){
