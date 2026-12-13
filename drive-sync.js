@@ -40,9 +40,9 @@ async function writeFile(id,payload,etag){
  if(r.status===412)throw new Error('Drive changed during sync. Try again to compare the copies.');
  if(!r.ok)throw new Error('Could not save to Google Drive ('+r.status+').');return r.json();
 }
-const SCHEMA_VERSION=6;
+const SCHEMA_VERSION=7;
 function normalize(value){
- if(![3,4,5,SCHEMA_VERSION].includes(value?.version))throw new Error('This plan copy has an unsupported format.');
+ if(![3,4,5,6,SCHEMA_VERSION].includes(value?.version))throw new Error('This plan copy has an unsupported format.');
  const plans=window.PlansModel.migrate({version:value.version,plans:value.plans},window.PLAN_SEEDS);
  return {version:SCHEMA_VERSION,plans:window.PlansModel.validate(plans)};
 }
