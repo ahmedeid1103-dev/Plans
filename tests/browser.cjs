@@ -82,7 +82,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   report('matching header icon and favicon, stable initial header');
   await p.locator('[data-plan="nextjs-twf"]').click();await p.locator('#detail-title').waitFor();assert.equal(await p.locator('#detail-content article').count(),14);assert.equal(await p.locator('[data-task]').count(),70);assert.equal(await p.locator('.course-link').count(),70);assert.match(await p.locator('#detail-title').innerText(),/Next.js Mastery Through TWF/);assert.match(await p.locator('.course-link').first().getAttribute('href'),/^https:\/\/react\.dev\//);await p.click('#language [aria-pressed="false"]');assert.match(await p.locator('#detail-title').innerText(),/إتقان Next.js من خلال TWF/);assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/الأساسيات/);assert.match(await p.locator('.course-link').first().innerText(),/فتح التوثيق/);await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();report('14-week TWF roadmap, 70 documentation links and bilingual rendering');
   await p.locator('[data-plan="ai-engineering-workflow"]').click();await p.locator('#detail-title').waitFor();
-  assert.equal(await p.locator('#detail-content article').count(),18);assert.equal(await p.locator('[data-task]').count(),75);assert.equal(await p.locator('.course-link').count(),40);
+  assert.equal(await p.locator('#detail-content article').count(),10);assert.equal(await p.locator('[data-task]').count(),40);assert.equal(await p.locator('.course-link').count(),40);
   assert.match(await p.locator('#detail-title').innerText(),/AI Engineering & Codex Mastery/);
   assert.equal(await p.locator('#detail-content').evaluate(el=>el.classList.contains('academy-roadmap')),true);
   await p.click('#language [aria-pressed="false"]');
@@ -103,7 +103,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
   report('six-phase Plans development roadmap, 24 linked milestones, bilingual rendering and schema-safe seed delivery');
   await p.locator('[data-plan="twf-development-master-plan"]').click();await p.locator('#detail-title').waitFor();
-  assert.equal(await p.locator('#detail-content article').count(),10);assert.equal(await p.locator('[data-task]').count(),40);
+  assert.equal(await p.locator('#detail-content article').count(),18);assert.equal(await p.locator('[data-task]').count(),75);
   assert.match(await p.locator('#detail-title').innerText(),/TWF Product Development Master Plan/);
   assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/Product Audit and Scope Definition/);
   await p.click('#language [aria-pressed="false"]');
