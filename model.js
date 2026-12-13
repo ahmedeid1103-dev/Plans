@@ -21,14 +21,11 @@ function upgradeTWFPlan(existing,seed){
  const legacyIds=new Set(rawTasks.flatMap(task=>Array.isArray(task.legacyIds)?task.legacyIds:[]));
  const oldTasks=existing.phases.flatMap(phase=>phase.tasks);
  const oldById=new Map(oldTasks.map(task=>[task.id,task]));
- const oldByTitle=new Map();
- for(const task of oldTasks)if(!oldByTitle.has(task.title))oldByTitle.set(task.title,task);
  const consumed=new Set();
  const phases=fresh.phases.map((phase,phaseIndex)=>({...phase,tasks:phase.tasks.map((task,taskIndex)=>{
   const source=seed.phases[phaseIndex]?.tasks[taskIndex]||{};
   const ids=Array.isArray(source.legacyIds)?source.legacyIds:[];
   let previous=ids.map(id=>oldById.get(id)).find(Boolean);
-  if(!previous)previous=oldByTitle.get(task.title);
   if(previous){consumed.add(previous.id);return {...task,done:previous.done===true};}
   return task;
  })}));
