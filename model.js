@@ -27,7 +27,7 @@ function upgradeTWFPlan(existing,seed){
   const source=seed.phases[phaseIndex]?.tasks[taskIndex]||{};
   const ids=Array.isArray(source.legacyIds)?source.legacyIds:[];
   let previous=ids.map(id=>oldById.get(id)).find(Boolean);
-  if(previous){consumed.add(previous.id);return {...task,done:previous.done===true};}
+  if(previous){consumed.add(previous.id);return {...task,done:previous.done===true,resourceUrl:previous.resourceUrl||task.resourceUrl};}
   return task;
  })}));
  const legacyPhaseTargets=[6,0,4,6,7,9,11,12,15,17];
