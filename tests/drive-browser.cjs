@@ -230,11 +230,72 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await legacy.page.locator('[data-plan="ai"]').click();
   await legacy.page.locator('#detail-title').waitFor();
   await saveTask(legacy,1);
-  assert.equal(cloud.version,6,'the next explicit save upgrades the Drive copy to schema v6');
+  assert.equal(cloud.version,7,'the next explicit save upgrades the Drive copy to schema v7');
   assert.ok(cloud.plans.some(plan=>plan.id==='ai-engineering-workflow'));
   assert.ok(cloud.plans.some(plan=>plan.id==='plans-development-roadmap'));
   assert.ok(cloud.plans.some(plan=>plan.id==='twf-development-master-plan'));
   assert.equal(writes,writesBeforeLegacyMigration+1);
+  const v6Fixture=await legacy.page.evaluate(()=>{
+   const seed=window.PLAN_SEEDS.find(p=>p.id==='twf-development-master-plan');
+   const other=window.PlansModel.seedPlans(window.PLAN_SEEDS.filter(p=>p.id!=='twf-development-master-plan'));
+   other[0].phases[0].tasks[0].done=true;
+   const fresh=window.PlansModel.seedPlans([seed])[0];
+   const legacyTasks=[],expected=[];let index=0;
+   for(const phase of seed.phases)for(const item of phase.tasks)for(const oldId of item.legacyIds||[]){
+    const done=index%2===0;
+    legacyTasks.push({id:oldId,title:'Old cloud task '+index,description:'Old cloud description '+index,resourceUrl:item.resourceUrl||'',done});
+    expected.push({id:item.id,done});index++;
+   }
+   const custom={id:'cloud-custom-twf-task',title:'Cloud custom task',description:'Preserve this custom task',resourceUrl:'https://example.com/cloud-custom',done:true};
+   const oldPlan={...fresh,description:'Old schema v6 description',phases:[{id:'twf-development-master-plan-phase-0',title:'Old cloud phase',time:'Legacy',practice:'Legacy cloud content',tasks:[...legacyTasks,custom]}]};
+   return {payload:{version:6,plans:[...other,oldPlan]},expected,customId:custom.id};
+  });
+  cloud=v6Fixture.payload;version++;
+  const writesBeforeV6Migration=writes;
+  const v6first=await device();
+  await v6first.page.goto(url+'/#twf-development-master-plan');
+  await v6first.ready();
+  await v6first.page.locator('#detail-title').waitFor();
+  const firstMigration=await v6first.page.evaluate(({expected,customId})=>{
+   const raw=window.PlansAccount.store.getItem('plans-app-v1');
+   const payload=JSON.parse(raw);
+   const twf=payload.plans.find(p=>p.id==='twf-development-master-plan');
+   const tasks=twf.phases.flatMap(p=>p.tasks);
+   const ai=payload.plans.find(p=>p.id==='ai');
+   return {version:payload.version,phaseCount:twf.phases.length,progressPreserved:expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done),customPreserved:tasks.some(t=>t.id===customId&&t.done===true),otherPlanPreserved:ai.phases[0].tasks[0].done===true};
+  },v6Fixture);
+  assert.equal(firstMigration.version,7);
+  assert.equal(firstMigration.phaseCount,18);
+  assert.equal(firstMigration.progressPreserved,true);
+  assert.equal(firstMigration.customPreserved,true);
+  assert.equal(firstMigration.otherPlanPreserved,true);
+  assert.equal(writes,writesBeforeV6Migration,'loading a v6 Drive backup migrates locally without uploading automatically');
+  const v6second=await device();
+  await v6second.page.goto(url+'/#twf-development-master-plan');
+  await v6second.ready();
+  await v6second.page.locator('#detail-title').waitFor();
+  await v6first.page.locator('[data-plan="ai"]').click();
+  await v6first.page.locator('#detail-title').waitFor();
+  await saveTask(v6first,1);
+  assert.equal(cloud.version,7,'the next explicit Drive save writes schema v7');
+  const cloudTWF=cloud.plans.find(p=>p.id==='twf-development-master-plan');
+  const cloudTasks=cloudTWF.phases.flatMap(p=>p.tasks);
+  assert.equal(cloudTWF.phases.length,18);
+  assert.ok(v6Fixture.expected.every(item=>cloudTasks.find(t=>t.id===item.id)?.done===item.done),'v7 cloud save preserves all legacy completion states');
+  assert.ok(cloudTasks.some(t=>t.id===v6Fixture.customId&&t.done===true),'v7 cloud save preserves user-created work');
+  await v6second.page.waitForFunction(({expected,customId})=>{
+   const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS);
+   const twf=payload.plans.find(p=>p.id==='twf-development-master-plan');
+   const tasks=twf.phases.flatMap(p=>p.tasks);
+   return twf.phases.length===18&&expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done)&&tasks.some(t=>t.id===customId&&t.done===true);
+  },{expected:v6Fixture.expected,customId:v6Fixture.customId},{timeout:5000});
+  const secondMigration=await v6second.page.evaluate(()=>{
+   const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS).plans;
+   return payload.find(p=>p.id==='ai').phases[0].tasks.slice(0,2).every(t=>t.done===true);
+  });
+  assert.equal(secondMigration,true,'Ably-triggered Drive refresh preserves unrelated plan progress');
+  await v6first.page.close();
+  await v6second.page.close();
   await legacy.page.close();
   await guarded.page.close();
   console.log('Cross-device progress checks passed: first load, foreground auto-refresh, draft safety and divergent copies.');
