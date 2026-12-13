@@ -285,11 +285,15 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(cloudTWF.phases.length,18);
   assert.ok(v6Fixture.expected.every(item=>cloudTasks.find(t=>t.id===item.id)?.done===item.done),'v7 cloud save preserves all legacy completion states');
   assert.ok(cloudTasks.some(t=>t.id===v6Fixture.customId&&t.done===true),'v7 cloud save preserves user-created work');
+  const cloudAI=cloud.plans.find(p=>p.id==='ai');
+  assert.equal(cloudAI.phases[0].tasks[0].done,true,'v7 cloud save preserves unrelated existing completion');
+  assert.equal(cloudAI.phases[0].tasks[1].done,true,'v7 cloud save includes the explicit edit');
   await v6second.page.waitForFunction(({expected,customId})=>{
    const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS);
    const twf=payload.plans.find(p=>p.id==='twf-development-master-plan');
    const tasks=twf.phases.flatMap(p=>p.tasks);
-   return twf.phases.length===18&&expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done)&&tasks.some(t=>t.id===customId&&t.done===true);
+   const ai=payload.plans.find(p=>p.id==='ai');
+   return twf.phases.length===18&&expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done)&&tasks.some(t=>t.id===customId&&t.done===true)&&ai.phases[0].tasks.slice(0,2).every(t=>t.done===true);
   },{expected:v6Fixture.expected,customId:v6Fixture.customId},{timeout:5000});
   const secondMigration=await v6second.page.evaluate(()=>{
    const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS).plans;
