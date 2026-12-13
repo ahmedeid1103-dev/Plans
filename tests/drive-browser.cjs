@@ -123,7 +123,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     if(state.offline)return route.abort();
     const req=route.request();
     if(req.method()==='PATCH'&&req.headers()['if-match']&&req.headers()['if-match']!=='"'+version+'"')return route.fulfill({status:412,json:{}});
-     const m=req.postData().match(/\r\n\r\n(\{"version":6.*\})\r\n--/);
+     const m=req.postData().match(/\r\n\r\n(\{"version":7.*\})\r\n--/);
     assert.ok(m,'valid multipart plans');
     cloud=JSON.parse(m[1]);writes++;version++;
     return route.fulfill({json:{id:'shared-file',version:String(version)}});
