@@ -1,283 +1,402 @@
 # TWF Product Development Master Plan
 
-**Purpose:** A durable, execution-ready roadmap for developing TWF without re-deriving priorities, architecture and Git rules at every conversation.
+**Purpose:** One product-wide, execution-ready roadmap for taking TWF from its verified repository baseline through a complete Work-only product, production readiness, launch and continuous operation.
 
 **Repository:** [ahmedeid1103-dev/TWF](https://github.com/ahmedeid1103-dev/TWF)  
-**Current active delivery branch:** `feature/design-system-v8`  
-**Current integration branch:** `develop`  
-**Production branch:** `main`  
-**Plan owner:** Product owner; execution by Codex under review.
+**Product owner:** Product owner; implementation by Codex under review.  
+**Roadmap:** 18 gated stages.  
+**Scope:** The TWF product only. This document lives in the Plans repository; updating it does not authorize or modify TWF code.
 
 ---
 
 ## 1. Product direction
 
-TWF is an Arabic-first, multi-workspace collaboration and task-management SaaS. The first rollout is **Work-only**; Family/Friends are deferred. Keep the product a focused productivity application rather than turning it into a general-purpose Notion clone.
+TWF is an Arabic-first, multi-workspace collaboration and task-management SaaS. The first rollout is **Work-only**. Family/Friends workspaces are deferred. Keep TWF a focused productivity application, not a general-purpose Notion clone.
 
 ### Core outcomes
 
-- Users authenticate, create or join a workspace, and safely switch between workspaces.
+- Users authenticate, create or join a Workspace, and safely switch between workspaces.
 - Owners, Admins and Members collaborate under a fixed, server-enforced permission model.
 - Users create, assign, prioritize, update and complete tasks.
 - Projects optionally group workspace tasks.
 - Lists, details and boards display the same persisted task state.
-- Notifications and activity are derived from real domain events.
-- Platform administration operates the platform without silently bypassing workspace data boundaries.
-- The application remains usable in Arabic RTL and English LTR, on mobile, tablet and desktop.
+- Comments, activity and notifications are derived from real domain events.
+- Workspace and platform administration respect separate security boundaries.
+- The application works in Arabic RTL and English LTR, on mobile, tablet and desktop.
+- Production operation includes monitoring, recovery, support and evidence-based maintenance.
 
 ### Product invariants
 
-1. **Workspace isolation:** every protected read and write is scoped to the authenticated session, requested/active workspace and current membership.
-2. **Roles:** workspace roles remain Owner, Admin and Member unless a separate policy decision is approved. No custom role builder in the MVP.
-3. **Platform boundary:** Platform Super Admin is not a fourth workspace role and does not automatically gain access to tenant task content.
-4. **Task domain:** use canonical statuses `backlog`, `todo`, `in_progress`, `done`; priorities `low`, `medium`, `high`, `urgent`. Day-only due dates are calendar dates, not timezone-shifted timestamps.
-5. **Server authority:** client controls are presentation only. Server Actions, DAL queries and services re-check identity, membership, role and resource scope on every request.
-6. **Data safety:** preserve existing user data, migration history and compatibility. No production migration or provider switch without a separate approved runbook.
-7. **Design consistency:** use the current approved V8 design system, tokens, shared components and Lucide. Arabic typography, RTL behavior, accessibility and responsive layouts are first-class.
-8. **No fake functionality:** no fixture counters in production, fake notification states, misleading local-only read receipts or UI controls without a real authorized operation.
+1. **Workspace isolation:** every protected read and write is scoped to the authenticated session, requested/active Workspace and current membership.
+2. **Roles:** workspace roles remain Owner, Admin and Member unless a separate policy decision is approved.
+3. **Platform boundary:** Platform Super Admin is not a workspace role and does not automatically gain access to tenant task content.
+4. **Task domain:** canonical statuses are \`backlog\`, \`todo\`, \`in_progress\`, \`done\`; priorities are \`low\`, \`medium\`, \`high\`, \`urgent\`.
+5. **Server authority:** client controls are presentation only. Server Actions, services and DAL queries re-check identity, membership, role and resource scope.
+6. **Data safety:** preserve user data, migration history and compatibility. No production migration, provider cutover or destructive operation without a separate reviewed runbook and approval.
+7. **Design consistency:** use the approved V8 tokens, shared components and Lucide. Arabic typography, RTL, accessibility and responsive layouts are first-class.
+8. **No fake functionality:** no fixture counters in production, fake notification states, fabricated activity or UI actions without real authorized operations.
 
 ---
 
-## 2. Verified starting position (snapshot: 13 December 2026)
+## 2. Verified starting position
 
-The following is a checkpoint, not a substitute for re-fetching GitHub before execution.
+Snapshot: **13 December 2026**. Re-fetch GitHub before executing any stage; this snapshot is a planning aid, not proof of current runtime state.
 
-| Area | Verified position | Planning consequence |
+| Area | Evidence / current assessment | Planning consequence |
 |---|---|---|
-| V8 Design System | V8 tokens, shared components, Storybook and QA work are on `feature/design-system-v8` | Retain as the visual foundation; do not start another design system |
-| Workspace foundation | Workspace chooser/overview/navigation and related services/tests are present on the feature branch | Audit actual routes and close demonstrated gaps; do not rebuild completed work |
-| Platform security | P0.1 directory confidentiality and P0.2 invitation transaction/tenant-isolation reports exist | Preserve their security guarantees and regression tests |
-| Stage 4 R4 Tasks | Owner-approved; server projection, security tests and Tasks UI are authorized; latest recovery checkpoint had not yet reported implementation | This is the immediate active work |
-| Branch baseline | Feature branch was verified at `6bcb46d2c9a05d848069e159e3b098dbe29e9540` | Re-fetch and compare before editing |
-| Develop baseline | Last verified `develop` was `b01f96f527f8e7b479136ea7eadda2d40f3672e4` | Re-fetch; do not assume it is still current |
-| Production | `main` is production | Never change it directly |
-| Deployment | No Vercel deployment unless the owner explicitly requests it | A merge or green CI is not deployment approval |
+| V8 Design System | V8 tokens, shared components, Storybook and QA work are present on \`feature/design-system-v8\` | Retain as the visual foundation; do not start another design system |
+| Workspace foundation | Workspace chooser, overview, navigation and related services/tests exist on the feature branch | Verify and close demonstrated gaps; do not rebuild completed work |
+| Platform security | Directory confidentiality and invitation transaction/tenant-isolation work has been reported | Preserve security guarantees and regression tests |
+| Tasks R4 | Commit \`86b067b0c9436ec52e0121598a3bb9a92826a777\` was reported pushed on \`feature/design-system-v8\`; 75 unit tests, PostgreSQL security tests, 72 responsive list combinations and 36 creation-form combinations were reported passing; TypeScript and production build passed, with one existing lint warning | Review the actual diff and CI evidence; physical-device and screen-reader testing remain unverified |
+| Design QA | Responsive browser checks and V8 QA artifacts exist | Continue manual accessibility and visual review |
+| Production | \`main\` is production; \`develop\` is integration/preview | Never change \`main\` directly |
+| Deployment | No Vercel deployment unless the owner explicitly requests it | A green PR or merge is not deployment approval |
 
-**Branch decision:** Stage 4 R4 is the final implementation milestone on `feature/design-system-v8`. Complete V8 + Tasks, run final regression and integration review, then open one PR from `feature/design-system-v8` into `develop`. Do not add Projects, Kanban, notifications or other future roadmap work to that branch. After the PR is reviewed and merged, start each later milestone from the updated `develop` on a new, narrowly scoped feature branch.
-
----
-
-## 3. Delivery roadmap
-
-Every phase has an outcome, ordered work and an exit gate. Re-audit the repository before each phase; mark a task complete only with code/test evidence. If a capability is already complete, verify it and record evidence instead of rebuilding it.
-
-### Phase 1 — Finish V8 and the approved Tasks experience
-**Status:** Active; Stage 4 R4 is authorized.  
-**Branch:** `feature/design-system-v8` only.
-
-1. Complete server-authorized projections: My Tasks = assigned to the authenticated viewer; My Requests = created by that viewer.
-2. Enforce session, active workspace and current membership on list, detail, search, filters, counts, cursors, pagination, RSC/HTML, prefetch and mutation paths.
-3. Resolve participant display names only through verified membership in the authorized workspace. Never fall back to global user lookup. Keep IDs, emails, membership handles and internal denial reasons out of client DTOs, HTML/RSC, cursors, analytics and logs.
-4. Keep creator, assigner and recipient semantically distinct. Infer creator-as-assigner only for the verified atomic create-and-assign workflow.
-5. Preserve personal-task permissions and Owner-only assignment to another member. Do not widen access for Owner or Platform Super Admin.
-6. Use existing `done` status for the dedicated Completed section; implement independent search/filter/count and pagination as approved. No fake read receipts, reassignment history, new provenance model, dependency or migration.
-7. Integrate the approved UX: equal-weight My Tasks/My Requests switcher, independent state, Active/Completed, task cards/details, assignment transparency and honest loading/empty/unavailable/error states.
-8. Verify English LTR, Arabic RTL, light/dark, keyboard/screen-reader behavior, touch targets, supported viewport widths and mixed-direction metadata with real browser screenshots.
-9. Run focused security tests, existing regressions, typecheck, lint and production build. Commit coherent milestones with explicit file staging; preserve the seven unrelated documentation edits on the canonical local checkout.
-10. Review the full branch diff against current `develop`; open one PR to `develop` after the branch is coherent. Merge only after review and green required checks.
-
-**Exit gate:** all R4 acceptance criteria and security regressions pass; visual evidence is reviewed; the entire branch diff is understood; one PR is merged into `develop`. This closes the V8 branch.
-
-### Phase 2 — Integrate and establish a stable baseline
-**Branch:** new integration/fix branch from updated `develop` only if fixes are required; otherwise use the merged baseline.
-
-- Reconcile the actual merged tree and commit ancestry; record the new baseline.
-- Run authentication, session, workspace switching, owner provisioning, invitation, membership, Platform and Tasks regressions together.
-- Verify schema/migration history and environment assumptions using the approved development-only workflow.
-- Resolve integration defects in a focused branch/PR. Do not use this phase to smuggle in unrelated features.
-
-**Exit gate:** integrated `develop` passes the required cross-feature suites, with no unexplained migration, authorization or runtime regression.
-
-### Phase 3 — Complete workspace management and membership
-**Branch:** one focused feature branch per coherent milestone from updated `develop`.
-
-- Verify first sign-in, workspace creation, Owner provisioning, chooser and safe workspace switching.
-- Complete member roster and invitation lifecycle: create, accept, cancel/revoke, expiry, duplicate prevention and existing-account handling.
-- Enforce the fixed Owner/Admin/Member policy, last-Owner protection, no self-promotion and immediate denial after membership revocation.
-- Finish required workspace metadata/settings and auditable lifecycle actions.
-- Keep Platform Super Admin separate from workspace membership and task access.
-
-**Exit gate:** role matrix tests, invitation lifecycle tests, active-workspace race tests and cross-workspace negative tests pass.
-
-### Phase 4 — Mature the core task workflow
-- Audit actual task CRUD and complete only missing operations: edit, assign, priority, due date and canonical status transitions.
-- Complete task details, comments and immutable activity history only against verified schema and approved permissions.
-- Enforce optimistic concurrency/version checks, duplicate-submission protection and safe rollback.
-- Complete server-side search, filters, counts, sorting and stable pagination.
-- Keep creator, assigner and recipient attribution truthful; never fabricate historical provenance.
-
-**Exit gate:** task operations are server-authorized, concurrency-safe and consistent across list, detail and Overview.
-
-### Phase 5 — Projects and Kanban
-- Define the minimal project model; projects are optional groupings inside a workspace, not a new permission boundary.
-- Build real project list/detail/create/edit workflows with validated server operations.
-- Add the approved Kanban library only after compatibility and accessibility review.
-- Persist board moves through the same task service used by list/detail.
-- Provide keyboard alternatives, screen-reader announcements, mobile behavior and rollback on failed mutations.
-
-**Exit gate:** board, list and detail show the same authoritative task state; no N+1 regressions or inaccessible drag-only operation.
-
-### Phase 6 — Collaboration and notifications
-- Define a real domain-event catalogue for assignments, mentions, invitations and approved task/workspace changes.
-- Build recipient-scoped notification inbox, unread counts and server-persisted read state.
-- Choose realtime transport through an ADR based on actual need and measured performance.
-- Persist events before delivery. Realtime messages are content-free hints; the receiver fetches current authorized state from the server.
-- Test reconnect, missed events, duplicates, expiry, workspace switching and fallback behavior.
-
-**Exit gate:** notification privacy, tenant scoping, read state and delivery recovery pass integration tests. Do not implement realtime cursors or chat.
-
-### Phase 7 — Overview, reporting and platform operations
-- Extend the existing Workspace Overview with useful metrics derived from real persisted data.
-- Define reports and exports before implementation; scope all aggregates to workspace and role.
-- Improve platform tools for approved company/workspace/user operations without tenant-data bypass.
-- Keep Super Admin support access least-privilege, exceptional, approved and audited.
-- Make audit history useful without storing secrets or unnecessary task content.
-
-**Exit gate:** metrics reconcile with source data; reports and platform operations pass authorization and privacy tests.
-
-### Phase 8 — Integrations and automation
-- If Sales Hub integration remains required, define a versioned server-to-server API contract for the required entities.
-- Keep Sales Hub and TWF databases separate. TWF must not query Sales Hub using cross-database SQL.
-- Add scoped credentials, rotation, rate limits, timeouts, retries/backoff, idempotency, validation and safe audit logs.
-- Automate only repetitive workflows backed by observed user value; retain manual fallback and a kill switch.
-- Defer AI task generation or autonomous actions until separately specified and approved.
-
-**Exit gate:** contract, security, idempotency and provider-outage tests pass; no unapproved credential or production configuration changes.
-
-### Phase 9 — Production hardening and release readiness
-- Complete threat-model review across auth, sessions, memberships, Server Actions, DAL, tasks, projects, invitations, notifications, platform operations and integrations.
-- Review migration ordering, constraints, indexes, backups, retention and restore drills on isolated non-production data.
-- Measure route latency, query counts, pagination, rendering, bundle size, workspace switching and notification delivery.
-- Add structured redacted logs, error monitoring, health signals and incident ownership.
-- Complete accessibility and visual-regression baselines across Arabic/English, themes and supported viewports.
-- Require CI, security, E2E, build and migration gates appropriate to the release.
-- Prepare rollback and release runbooks.
-
-**Exit gate:** a documented release candidate passes all required gates. A merge to `main`, production migration and Vercel deployment are separate owner-approved actions. Never infer deployment approval from a successful PR.
-
-### Phase 10 — Continuous improvement
-- Keep system contract, architecture, security matrix, design-system guidance, ADRs and runbooks synchronized with implementation.
-- Prioritize new work using real usage feedback, support issues, defects, measurable friction, dependencies and maintenance cost.
-- Review deferred scope deliberately; do not silently add custom roles, billing, enterprise SSO, Gantt, rich block editor, public sharing, guest roles, file uploads, recurring tasks, subtasks, dependencies, AI task generation, chat, native apps or speculative analytics.
-- Use the repeatable Issue-to-Codex loop below for every milestone.
-
-**Exit gate:** every new milestone has a product outcome, scoped issue, owner-approved acceptance criteria and explicit branch/release decision.
+**Immediate sequence:** complete the authorized V8/Tasks review and integration gate first. Do not add Projects, Kanban, notifications or unrelated roadmap features to \`feature/design-system-v8\`. After the correct integration baseline is available, start later milestones from the updated \`develop\` on focused feature branches.
 
 ---
 
-## 4. Architecture guardrails
+## 3. The 18-stage product roadmap
+
+Each stage has a product outcome, ordered work and an exit gate. Re-audit the repository before implementation. If a capability already works, verify it and record evidence rather than rebuilding it.
+
+### Stage 00 — Product Audit and Scope Definition
+
+**Outcome:** one verified baseline and a complete product delivery sequence.
+
+- Audit repository branches, routes, modules, schemas, migrations, permissions, tests, documentation and open issues.
+- Reconcile implemented, partial, documented-only and unverified capabilities against the approved product contract.
+- Reconcile the completed feature with the actual latest \`develop\` baseline.
+- Record SHAs, test evidence, blockers and dependencies.
+- Prioritize from real user evidence and product risk.
+- Close the V8 branch through one reviewed PR when its acceptance gate is met.
+
+**Exit gate:** product inventory, architecture gaps, release scope and dependency order are documented; the correct integration baseline is verified.
+
+### Stage 01 — Design System and Application Shell
+
+**Outcome:** one consistent design foundation for every module.
+
+- Complete V8 tokens, semantic roles, shared components and Storybook.
+- Complete the authenticated Workspace-led shell, shared header and responsive navigation.
+- Standardize page frames, settings entry points, component APIs and loading boundaries.
+- Preserve approved Login and Account compositions.
+- Verify light/dark themes, Arabic/English, responsive widths and component states.
+
+**Exit gate:** new modules can use the shared foundation without inventing separate navigation or component systems.
+
+### Stage 02 — Authentication and Account Management
+
+**Outcome:** secure identity and session lifecycle.
+
+- Complete sign-in, invitation-gated registration, email verification policy, password change and recovery.
+- Complete profile, active-session and device management.
+- Verify logout, session expiry, revocation and account switching.
+- Test browser history, stale cookies, direct URLs and cached payloads.
+- Keep registration policy and session lifetime aligned with approved decisions.
+
+**Exit gate:** the account lifecycle works end-to-end and every protected request independently verifies the current session.
+
+### Stage 03 — Platform Super Admin and Owner Onboarding
+
+**Outcome:** reliable platform bootstrap and customer onboarding.
+
+- Complete protected platform directories and operations.
+- Complete Owner invitation creation, normalization, expiry, cancellation and one-time acceptance.
+- Support matching existing accounts and invitation-gated new accounts.
+- Provision the Workspace and initial Owner membership atomically.
+- Complete safe platform audit events and operational history.
+
+**Exit gate:** Super Admin can onboard and operate the platform without automatic access to private workspace content.
+
+### Stage 04 — Workspace Management
+
+**Outcome:** reliable multi-workspace context and isolation.
+
+- Complete workspace creation, chooser, active selection and safe switching.
+- Complete required workspace settings and auditable lifecycle actions.
+- Handle no workspace, one workspace, multiple workspaces, long names, loading and errors.
+- Verify stale context and cache invalidation during switching.
+- Keep the Better Auth Organization as the authoritative tenant identity.
+
+**Exit gate:** workspace operations are reliable and all workspace-owned records remain isolated.
+
+### Stage 05 — Members, Teams and Permissions
+
+**Outcome:** complete people and access management.
+
+- Complete member roster and invitation lifecycle.
+- Enforce Owner/Admin/Member and last-Owner protection.
+- Implement team membership and team visibility only after explicit policy decisions.
+- Define team assignment and hierarchy rules separately from security roles.
+- Test member removal, role changes, invitation escalation and immediate permission revocation.
+
+**Exit gate:** every member/team operation is server-authorized and the role matrix passes positive and negative tests.
+
+### Stage 06 — Complete Task Management
+
+**Outcome:** a complete, dependable task lifecycle.
+
+- Complete My Tasks and My Requests with server-authorized projections.
+- Complete task creation, editing, assignment, priority, due date and canonical status transitions.
+- Complete task detail and honest loading, empty, unavailable and error states.
+- Complete search, filters, counts, sorting and stable pagination.
+- Preserve creator, assigner and recipient semantics; do not invent historical provenance.
+- Ensure task operations are concurrency-safe and workspace-scoped.
+
+**Exit gate:** task workflows work end-to-end and the list, details and personal views reflect the same authoritative records.
+
+### Stage 07 — Project Management
+
+**Outcome:** optional project organization for workspace tasks.
+
+- Define the minimal project model and permissions.
+- Implement project listing, creation, editing, details and archive behavior.
+- Associate tasks with projects.
+- Add project filtering and progress based on real records.
+- Verify project scope, retention and cross-workspace denial.
+
+**Exit gate:** projects group tasks without becoming a second tenant or an unapproved permission boundary.
+
+### Stage 08 — Task Views and Kanban
+
+**Outcome:** accessible multiple views over one task model.
+
+- Implement the persisted Kanban board after library compatibility review.
+- Keep board, list and task details synchronized.
+- Provide keyboard alternatives and screen-reader announcements.
+- Make narrow-screen navigation intentional.
+- Test failed moves, rollback, stale versions and concurrent edits.
+
+**Exit gate:** all views show the same persisted task state; drag-and-drop is not the only available interaction.
+
+### Stage 09 — Collaboration, Comments and Activity
+
+**Outcome:** trustworthy task discussion and history.
+
+- Complete task comments and detail context.
+- Define the real domain-event catalogue.
+- Implement comment permissions and truthful attribution.
+- Preserve useful activity history with safe metadata.
+- Define retention and edit/delete rules.
+
+**Exit gate:** comments and events are persisted, authorized, correctly attributed and privacy-safe.
+
+### Stage 10 — Notifications and Realtime Updates
+
+**Outcome:** reliable user notifications and recoverable updates.
+
+- Build a server-backed recipient-scoped notification inbox.
+- Persist read/unread state and secure destination links.
+- Select realtime delivery through an ADR based on measured need.
+- Persist events before delivery; realtime payloads are content-free hints.
+- Test reconnect, missed-event recovery, duplicates, account/workspace switching and fallback behavior.
+
+**Exit gate:** notification privacy, tenant scoping, read state and delivery recovery pass integration tests. Do not add chat or realtime cursors.
+
+### Stage 11 — Dashboard, Reporting and Analytics
+
+**Outcome:** accurate operational visibility.
+
+- Complete Workspace Overview using real persisted metrics.
+- Deliver role-scoped workspace reports.
+- Add exports only for defined user needs.
+- Reconcile aggregates with source records.
+- Keep Platform reporting separate from private workspace content.
+
+**Exit gate:** metrics reconcile with source data and all reports pass authorization and privacy tests.
+
+### Stage 12 — Integrations and Automation
+
+**Outcome:** safe, useful external integrations.
+
+- Define the Sales Hub integration boundary and versioned API contract if still required.
+- Keep Sales Hub and TWF databases separate; no cross-database SQL.
+- Use scoped credentials, rotation, rate limits, timeouts, retries, idempotency and redacted audit logs.
+- Automate only proven repetitive workflows.
+- Retain manual fallback and operational kill switches.
+
+**Exit gate:** contract, security, idempotency and provider-outage tests pass. No unapproved credentials or production configuration changes.
+
+### Stage 13 — Complete UX and Accessibility
+
+**Outcome:** one professional and accessible experience.
+
+- Apply V8 consistently across implemented modules.
+- Verify Arabic RTL and English LTR, light/dark and responsive layouts.
+- Complete keyboard, focus, labels, contrast and reduced-motion checks.
+- Establish reviewed visual-regression baselines.
+- Perform screen-reader and physical-device testing.
+- Standardize empty, loading, error and unavailable states.
+
+**Exit gate:** supported locales, themes, viewports and interaction methods pass automated and manual review.
+
+### Stage 14 — Performance and Reliability
+
+**Outcome:** measurable speed and dependable recovery.
+
+- Harden concurrent edits and task state consistency.
+- Measure route latency, query counts, bundle size and workspace switching.
+- Remove N+1 queries, unbounded fetches and unnecessary client code.
+- Test slow networks, offline transitions, retries and stale tabs.
+- Establish structured, redacted observability and actionable health signals.
+
+**Exit gate:** agreed performance targets pass in repeatable conditions and critical flows recover safely from failures.
+
+### Stage 15 — Security, Privacy and Data Integrity
+
+**Outcome:** independent proof of security and recoverability.
+
+- Review every protected read, Server Action, service and DAL query.
+- Test cross-workspace IDOR, role escalation, stale context and revoked membership.
+- Verify RLS, restricted database grants, secret handling, headers and redacted logging.
+- Audit migration ordering, constraints, indexes and environment separation.
+- Test backup integrity, restore drills and migration rollback using disposable synthetic data.
+- Close critical and high-severity security findings.
+
+**Exit gate:** tenant isolation, permission enforcement, migration safety and recovery pass independent negative tests.
+
+### Stage 16 — Production Infrastructure and Release Readiness
+
+**Outcome:** a release candidate that can be launched safely after approval.
+
+- Complete CI, staging and release decision checks.
+- Separate development, staging and production resources.
+- Define secrets, least-privilege roles and rotation.
+- Complete health checks, monitoring, alert ownership and incident runbooks.
+- Prepare migration, backup recovery and rollback procedures.
+- Prepare release notes, known-risk register and owner approval checklist.
+
+**Exit gate:** production-like staging passes all release gates. PR, merge to \`main\`, hosted migration and Vercel deployment remain separate owner-approved actions.
+
+### Stage 17 — Pilot, Launch and Continuous Operations
+
+**Outcome:** controlled launch and sustainable product operation.
+
+- Keep architecture decisions and living documentation current.
+- Use the repeatable Issue-to-Codex delivery loop.
+- After separate release approval, run a controlled pilot and collect user feedback.
+- Monitor errors, security, performance, support and reliability.
+- Prioritize maintenance and product improvements from evidence.
+- Maintain incident ownership, recovery and release discipline.
+
+**Exit gate:** after explicit release approval, TWF is operating with monitoring, support, recovery and a continuous improvement cycle.
+
+---
+
+## 4. Work-only V1 scope
+
+### Included in the first production release
+
+- Authentication and Account management.
+- Platform Super Admin and Owner onboarding.
+- Workspaces and workspace switching.
+- Members, teams and approved permissions.
+- Tasks, My Tasks and My Requests.
+- Projects and Kanban.
+- Comments and activity.
+- Notifications and approved realtime updates.
+- Workspace Overview and defined reports.
+- Arabic/English, light/dark and responsive experience.
+- Security, backups, monitoring and production operations.
+
+### Explicitly deferred unless separately approved
+
+Family/Friends workspaces, billing, enterprise SSO, custom role builder, rich block editor, Gantt, real-time cursors, public task sharing, guest roles, file uploads, recurring tasks, subtasks, dependencies, chat, native mobile applications, AI task generation and speculative analytics.
+
+---
+
+## 5. Architecture and security guardrails
 
 ### Application architecture
-- Modular monolith: one Next.js App Router application; no premature microservices or monorepo.
-- TypeScript strict; React; approved Tailwind/shadcn/Radix/Lucide design system.
-- PostgreSQL with Drizzle and the repository's approved migration workflow.
-- Better Auth owns identity, sessions and Organization membership.
+
+- Modular monolith: one Next.js App Router application and one deployable product.
+- TypeScript strict, PostgreSQL, Drizzle and the approved migration workflow.
+- Better Auth owns identity, sessions, Organizations and memberships.
 - Server Components handle initial authorized reads; Client Components handle interactive controls.
-- Server Actions invoke domain services through a server-only DAL and shared validation.
-- No direct browser-to-database access and no parallel API layer duplicating Server Action CRUD.
+- Typed Server Actions call domain services through a server-only, organization-scoped DAL.
+- No direct browser-to-database access and no duplicate REST CRUD layer.
 
 ### Authorization and privacy
-- Every action re-derives session, active workspace, membership and role on the server.
-- Every tenant-owned query includes workspace/organization scope.
+
+- Re-derive session, active Workspace, membership and role on every protected request.
+- Scope every tenant-owned query to the verified organization ID.
 - Platform rights never imply workspace data rights.
-- Never trust client actor, role, workspace, recipient, provenance, cursor or permission claims.
-- Use safe DTOs and generic denial responses. Do not log tokens, credentials or private task content.
-- Membership removal, session revocation and workspace switching must invalidate protected access immediately on the next server request.
+- Never trust client actor, role, workspace, recipient, provenance or permission claims.
+- Use safe DTOs and generic denial responses.
+- Do not log credentials, tokens or private task content.
+- Membership removal and session revocation must deny protected access on the next server request.
 
 ### Data and migration
-- Inspect current schema and migration history before every schema task.
+
+- Inspect schema and migration history before every schema task.
 - Prefer additive, backward-compatible migrations and explicit stop/go gates.
 - Use disposable synthetic fixtures for integration tests.
 - Never reset a shared database or access production data for routine tests.
 - Production migration, cutover and rollback require separate reviewed runbooks and explicit approval.
 
 ### Design and accessibility
-- Use the approved V8 tokens/components; no parallel visual system.
-- Arabic RTL and English LTR must work across layouts, forms, menus, dates, mixed-script content and navigation.
-- Test mobile first while retaining desktop/tablet quality.
+
+- Use approved V8 tokens and shared components.
+- Arabic RTL and English LTR must work across layouts, forms, menus, dates and mixed-script content.
+- Verify mobile, tablet and desktop.
 - Keyboard, screen-reader, contrast, focus, reduced-motion and touch-target checks are release requirements.
 
 ---
 
-## 5. Git and release policy
+## 6. Git, review and release policy
 
 | Branch | Meaning | Rule |
 |---|---|---|
-| `main` | Production | Never edit directly; merge only through an approved PR |
-| `develop` | Preview/integration | Receives reviewed feature PRs; no direct unreviewed commits |
-| `feature/*` | One coherent milestone | Branch from the latest correct base; short-lived and narrowly scoped |
+| \`main\` | Production | Never edit directly; merge only through an approved PR |
+| \`develop\` | Integration/preview | Receives reviewed feature PRs |
+| \`feature/*\` | One coherent milestone | Branch from the latest correct base; keep scope narrow |
 
-### Current V8 branch
-- Finish Stage 4 R4 as the final implementation scope on `feature/design-system-v8`.
-- Open one PR: `feature/design-system-v8` → `develop`.
-- Do not add later Projects/Kanban/Notifications work to this branch.
-
-### Later work
-- Start the next feature branch from the updated `develop` after integration.
-- Use one branch and one PR per coherent milestone.
-- Use explicit path staging; never `git add -A` when unrelated user changes exist.
-- Never force-push. Fetch and reconcile if the remote moves.
-- Do not create a branch from stale local state.
-- Do not delete or overwrite unrelated worktrees, stashes, untracked evidence or documentation edits.
-
-### Deployment
-- `develop` is the preview integration branch; `main` is production.
-- Do not deploy to Vercel, alter production environment variables or trigger production migration unless the owner explicitly asks.
-- A PR merge, a Vercel preview and a production deployment are distinct operations.
+- Use one feature branch and one PR per coherent milestone.
+- Review the actual diff, test evidence and branch ancestry.
+- Never force-push or overwrite unrelated work.
+- Use explicit path staging when working in a local checkout with unrelated changes.
+- Do not deploy to Vercel, change production secrets, run production migrations or merge to \`main\` without explicit approval.
+- A green CI run, an open PR or a merge is not deployment authorization.
 
 ---
 
-## 6. Standard Issue-to-Codex execution loop
+## 7. Standard Issue-to-Codex execution loop
 
-Use this for every milestone so the owner does not need to re-explain the process.
+1. **Issue first:** define goal, context, source paths, scope, exclusions, dependencies, acceptance criteria, security cases and exact test commands.
+2. **Inspect:** Codex verifies repository, branch, HEAD, remotes, status and worktrees. Preserve existing local work.
+3. **Plan:** request architecture review for new models, migrations, permission changes, external integrations or irreversible decisions.
+4. **Implement:** work in coherent slices and keep changes within the approved scope.
+5. **Verify:** run focused tests, regressions, typecheck, lint and build. UI work also requires browser evidence and visual review.
+6. **Checkpoint:** report SHA, changed paths, commands/results, screenshots, limitations and final Git status to the Issue.
+7. **Review loop:** inspect actual diffs and evidence; add actionable corrections to the Issue.
+8. **PR:** open only when the milestone is coherent and required checks are green.
+9. **Merge:** merge only to the correct target branch after owner review and approval.
+10. **Close:** update roadmap status and evidence only after verified completion.
 
-1. **Issue first:** create/update one GitHub Issue with goal, current source paths, scope, exclusions, dependencies, acceptance criteria, security cases and exact test commands.
-2. **Inspect:** Codex verifies repository, branch, HEAD, remotes, status, worktrees and current source. Preserve all existing local work.
-3. **Plan only where needed:** provide a short implementation sequence. Require architecture review only for new data models, migrations, permission changes, external integrations or irreversible decisions.
-4. **Implement:** work in coherent slices. Do not stop after a plan or routine preflight once the task is authorized.
-5. **Verify:** run focused tests after each slice, then relevant regression, typecheck, lint and build. Browser/screenshot checks are required for UI work.
-6. **Checkpoint:** commit only explicit files, push the same feature branch and report SHA, changed paths, commands/results, evidence, Git status, limitations and next step to the Issue.
-7. **Review loop:** ChatGPT reads the Issue and actual diff/evidence, posts actionable corrections and the next instruction directly to the Issue. Codex continues without making the owner shuttle messages.
-8. **PR:** open only when the milestone is coherent and required checks are green. Describe scope, tests, screenshots, risks and rollback.
-9. **Merge:** merge only into the correct target branch after review and required checks. Production `main` requires an explicit release decision.
-10. **Close:** update the roadmap and issue with the merged SHA, final evidence and next milestone.
-
-**Routine checkpoints are not approval gates.** Stop only for a real blocker, security/scope discrepancy, failed acceptance criterion, destructive or irreversible action, migration, permission expansion, new dependency with material impact, production operation or a decision reserved to the owner.
+Routine checkpoints do not require repeated permission. Stop for a real blocker, security/scope discrepancy, failed acceptance criterion, destructive action, unapproved migration, permission expansion, production operation or owner-reserved decision.
 
 ---
 
-## 7. Definition of done for every milestone
+## 8. Definition of done
 
-- [ ] The change solves the stated product outcome and stays within approved scope.
-- [ ] Existing data, migrations, users and unrelated work are preserved.
-- [ ] Server authorization and tenant isolation are enforced on every request path.
-- [ ] Unit/integration/security tests cover positive and negative cases.
-- [ ] Existing relevant regressions pass.
+- [ ] The product outcome and scope are satisfied.
+- [ ] Existing users, data, migrations and unrelated work are preserved.
+- [ ] Server authorization and workspace isolation are enforced on every request path.
+- [ ] Unit, integration and negative security tests pass.
+- [ ] Relevant existing regressions pass.
 - [ ] TypeScript, lint and production build pass where applicable.
-- [ ] UI work has inspected screenshots at supported widths, locales and themes.
+- [ ] UI evidence covers supported locales, themes and viewports.
 - [ ] Accessibility and responsive checks pass.
-- [ ] No secrets or sensitive payloads appear in client bundles, URLs, logs or issue comments.
-- [ ] Git diff contains only intended files; commit and remote SHA are recorded.
-- [ ] Documentation and roadmap status match the actual implementation.
+- [ ] No secrets or sensitive payloads appear in client bundles, URLs, logs or issues.
+- [ ] The Git diff contains only intended changes.
+- [ ] Documentation and roadmap status match verified implementation.
 - [ ] PR target and deployment permissions are correct.
-
----
-
-## 8. Explicitly deferred / not authorized by this plan
-
-This roadmap is a sequencing guide, not blanket implementation authorization. Separate owner approval is required for:
-- New database migrations or destructive data operations beyond an already approved migration.
-- Permission/role expansion, private-task policy changes or platform support access to tenant content.
-- New external providers, dependencies, credentials or production environment changes.
-- Vercel deployment, production migration, production cutover or merge to `main`.
-- Billing, enterprise SSO, custom roles, rich block editor, Gantt, real-time cursors, public task sharing, guest roles, file uploads, recurring tasks, subtasks, dependencies, chat, native mobile applications and AI-generated/autonomous task actions.
-
-When a source document conflicts with a newer explicit owner decision, follow the newest approved decision and update the system contract/ADR before implementation. Never silently resolve a material policy conflict.
 
 ---
 
 ## 9. Current next action
 
-**Finish Stage 4 R4 on `feature/design-system-v8`** using GitHub Issue #31 as the shared handoff. The server-side task projection and security tests come first, then the approved Tasks UI, then full QA. After that, perform one final branch review and PR into `develop`. Do not start a new TWF feature branch until this branch has been integrated.
+Complete the existing V8/Tasks review and integration gate using the actual TWF repository state. Do not rebuild verified work. Once the integration baseline is approved, begin the next authorized stage on a focused feature branch from the correct updated base.
 
-This document is the long-term reference. At the start of each future milestone, re-fetch the current repository state and update only the status/evidence—not the roadmap sequence—unless the product owner approves a change.
+This roadmap is the single product-wide source of truth. Update progress from evidence; change its sequence or scope only after product-owner approval.
