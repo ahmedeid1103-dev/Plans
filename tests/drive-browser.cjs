@@ -274,6 +274,8 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await v6second.page.goto(url+'/#twf-development-master-plan');
   await v6second.ready();
   await v6second.page.locator('#detail-title').waitFor();
+  await v6first.page.click('#back');
+  await v6first.page.locator('[data-plan="ai"]').waitFor();
   await v6first.page.locator('[data-plan="ai"]').click();
   await v6first.page.locator('#detail-title').waitFor();
   await saveTask(v6first,1);
