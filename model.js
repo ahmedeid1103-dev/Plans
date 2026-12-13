@@ -13,11 +13,48 @@ const KEY='plans-app-v1';
 const LEGACY=[{id:'work',category:'Work',title:'Project Launch Plan',description:'A practical checklist to take a software project from idea to release.',duration:'3 phases',unit:'tasks',icon:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/>',intro:'An example work plan. Define the scope, build a reliable first version, and launch when it is ready.',phases:[{title:'Define',time:'Phase 1',tasks:[['Set project goals','Define the problem and success criteria.'],['Prioritize requirements','Choose the minimum viable scope.']]},{title:'Build',time:'Phase 2',tasks:[['Create a prototype','Validate the main experience.'],['Implement and test','Review code and verify key workflows.']]},{title:'Launch',time:'Phase 3',tasks:[['Prepare deployment','Check environment and release readiness.'],['Review feedback','Record improvements for the next iteration.']]}]},
 {id:'personal',category:'Personal',title:'Personal Growth Plan',description:'Build better habits and make consistent progress toward personal goals.',duration:'4 weeks',unit:'tasks',icon:'<path d="M12 21v-9M12 17c-6 0-8-4-8-9 5 0 8 3 8 7M12 12c0-5 3-8 8-9 0 6-3 9-8 9"/>',intro:'An example personal plan focused on simple habits and realistic progress.',phases:[{title:'Set a direction',time:'Week 1',tasks:[['Choose one goal','Make it specific and achievable.'],['Create a daily routine','Reserve a small amount of time every day.']]},{title:'Build consistency',time:'Weeks 2–3',tasks:[['Track daily habits','Record your progress regularly.'],['Review each week','Adjust the routine when necessary.']]},{title:'Reflect',time:'Week 4',tasks:[['Evaluate your progress','Identify what worked and what did not.'],['Plan the next month','Choose your next achievable milestone.']]}]}];
 function seedPlans(seeds){
- return validate(seeds.map(p=>({...p,phases:p.phases.map((ph,i)=>({...ph,id:p.id+'-phase-'+i,tasks:ph.tasks.map((t,j)=>{const source=Array.isArray(t)?{title:t[0],description:t[1]}:t;return {id:p.id+'-task-'+i+'-'+j,title:source.title,description:source.description??'',resourceUrl:source.resourceUrl??'',done:false};})}))})));
+ return validate(seeds.map(p=>({...p,phases:p.phases.map((ph,i)=>({...ph,id:ph.id||p.id+'-phase-'+i,tasks:ph.tasks.map((t,j)=>{const source=Array.isArray(t)?{title:t[0],description:t[1]}:t;return {id:source.id||p.id+'-task-'+i+'-'+j,title:source.title,description:source.description??'',resourceUrl:source.resourceUrl??'',done:false};})}))})));
+}
+function upgradeTWFPlan(existing,seed){
+ const fresh=seedPlans([seed])[0];
+ const rawTasks=seed.phases.flatMap(phase=>phase.tasks);
+ const legacyIds=new Set(rawTasks.flatMap(task=>Array.isArray(task.legacyIds)?task.legacyIds:[]));
+ const oldTasks=existing.phases.flatMap(phase=>phase.tasks);
+ const newTaskIds=new Set(fresh.phases.flatMap(phase=>phase.tasks.map(task=>task.id)));
+ const oldById=new Map(oldTasks.map(task=>[task.id,task]));
+ const consumed=new Set();
+ const phases=fresh.phases.map((phase,phaseIndex)=>({...phase,tasks:phase.tasks.map((task,taskIndex)=>{
+  const source=seed.phases[phaseIndex]?.tasks[taskIndex]||{};
+  const ids=Array.isArray(source.legacyIds)?source.legacyIds:[];
+  let previous=ids.map(id=>oldById.get(id)).find(Boolean);
+  if(previous){consumed.add(previous.id);return {...task,done:previous.done===true,resourceUrl:previous.resourceUrl||task.resourceUrl};}
+  return task;
+ })}));
+ const legacyPhaseTargets=[6,0,4,6,7,9,11,12,15,17];
+ existing.phases.forEach((oldPhase,oldPhaseIndex)=>{
+  for(const oldTask of oldPhase.tasks){
+   if(legacyIds.has(oldTask.id)||newTaskIds.has(oldTask.id)||consumed.has(oldTask.id))continue;
+   let target=legacyPhaseTargets[oldPhaseIndex]??17;
+   if(phases[target].tasks.length>=200)target=phases.findIndex(phase=>phase.tasks.length<200);
+   if(target<0){
+    target=phases.length;
+    phases.push({id:'twf-carry-forward-phase',title:'Carried-forward personal work',time:'',practice:'User-created tasks retained during the roadmap update.',tasks:[]});
+   }
+   phases[target].tasks.push({...oldTask});
+  }
+ });
+ return validate([{
+  ...fresh,
+  title:existing.title||fresh.title,
+  category:existing.category||fresh.category,
+  link:existing.link||fresh.link,
+  unit:'tasks',
+  phases
+ }])[0];
 }
 const baseline=seedPlans(LEGACY);
 function migrate(payload,seeds){
- if(!payload||![1,2,3,4,5,6].includes(payload.version))throw Error('Unsupported storage version.');
+ if(!payload||![1,2,3,4,5,6,7].includes(payload.version))throw Error('Unsupported storage version.');
  let plans=validate(payload.plans);
  if(payload.version===1)plans=plans.filter(p=>!baseline.some(old=>old.id===p.id&&JSON.stringify(old)===JSON.stringify(p)));
  if(Array.isArray(seeds)){
@@ -32,6 +69,15 @@ function migrate(payload,seeds){
       : [];
   const additions=seedPlans(seeds).filter(p=>migrationIds.includes(p.id)&&!plans.some(existing=>existing.id===p.id));
   if(additions.length)plans=validate([...plans,...additions]);
+  // v7 updates the existing TWF plan only. A TWF plan deleted after v6 stays deleted.
+  if(payload.version<7){
+   const twfSeed=seeds.find(plan=>plan.id==='twf-development-master-plan');
+   const twfIndex=plans.findIndex(plan=>plan.id==='twf-development-master-plan');
+   if(twfSeed&&twfIndex>=0){
+    plans[twfIndex]=upgradeTWFPlan(plans[twfIndex],twfSeed);
+    plans=validate(plans);
+   }
+  }
  }
  return plans;
 }
@@ -47,7 +93,7 @@ function persist(storage,plans,snapshot){
  try{
  const current=storage.getItem(KEY);
  if(snapshot.raw===undefined?current!==null:current!==snapshot.raw)return {...snapshot,state:'conflict'};
- const next=JSON.stringify({version:6,plans:validate(plans)});
+ const next=JSON.stringify({version:7,plans:validate(plans)});
  if(current!==next)storage.setItem(KEY,next);
  return {raw:next,state:'ready'};
  }catch{return {...snapshot,state:'unavailable'};}

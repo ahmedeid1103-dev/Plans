@@ -19,6 +19,12 @@ test('bundled seeds include five bilingual roadmaps including the TWF master pla
  assert.ok(development);assert.equal(development.phases.length,6);
  assert.equal(development.phases.reduce((n,p)=>n+p.tasks.length,0),24);
  assert.ok(development.phases.flatMap(p=>p.tasks).every(t=>M.safeURL(t.resourceUrl)));
+ const twf=initial.find(p=>p.id==='twf-development-master-plan');
+ assert.ok(twf);assert.equal(twf.phases.length,18);
+ assert.equal(twf.phases.reduce((n,p)=>n+p.tasks.length,0),75);
+ const legacyIds=window.PLAN_SEEDS.find(p=>p.id==='twf-development-master-plan').phases.flatMap(p=>p.tasks.flatMap(t=>t.legacyIds||[]));
+ assert.equal(legacyIds.length,40);assert.equal(new Set(legacyIds).size,40);
+ assert.ok(twf.phases.flatMap(p=>p.tasks).every(t=>/^twf-/.test(t.id)));
 });
 test('roundtrip preserves completion and documentation links',()=>{
  const s=storage(),snap=M.load(s,seeds),roadmap=snap.plans.find(p=>p.id==='nextjs-twf');
@@ -26,7 +32,7 @@ test('roundtrip preserves completion and documentation links',()=>{
  assert.equal(M.persist(s,snap.plans,snap).state,'ready');
  const reloaded=M.load(s,seeds),task=reloaded.plans.find(p=>p.id==='nextjs-twf').phases[0].tasks[0];
  assert.equal(task.done,true);assert.match(task.resourceUrl,/^https:\/\//);
- assert.equal(JSON.parse(s.value).version,6);
+ assert.equal(JSON.parse(s.value).version,7);
 });
 test('quota error is not success; retry works',()=>{const s=storage(),snap=M.load(s,seeds);s.fail=true;const failed=M.persist(s,snap.plans,snap);assert.equal(failed.state,'unavailable');s.fail=false;assert.equal(M.persist(s,snap.plans,failed).state,'ready');});
 test('stale writer is refused',()=>{const s=storage(),a=M.load(s,seeds),b=M.load(s,seeds);a.plans[0].phases[0].tasks[0].done=true;M.persist(s,a.plans,a);assert.equal(M.persist(s,b.plans,b).state,'conflict');assert.equal(M.load(s,seeds).plans[0].phases[0].tasks[0].done,true);});
@@ -124,11 +130,43 @@ test('existing v3 users receive the Codex and Plans development roadmaps once',(
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
  assert.ok(migrated.plans.some(p=>p.id==='twf-development-master-plan'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
- assert.equal(JSON.parse(s.value).version,6);
+ assert.equal(JSON.parse(s.value).version,7);
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutCodex=saved.plans.filter(p=>p.id!=='ai-engineering-workflow');
  assert.equal(M.persist(s,withoutCodex,saved).state,'ready');
  assert.equal(M.load(s,seeds).plans.length,4);
+});
+test('v6 migration upgrades the existing TWF plan in place and preserves progress, custom tasks and other plans',()=>{
+ const seed=window.PLAN_SEEDS.find(p=>p.id==='twf-development-master-plan');
+ const other=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
+ other[0].title='User-edited unrelated plan';
+ other[0].phases[0].tasks[0].done=true;
+ const legacyTasks=[],expected=[];let index=0;
+ for(const phase of seed.phases)for(const item of phase.tasks)for(const oldId of item.legacyIds||[]){
+  const done=index%2===0;
+  const resourceUrl='https://example.com/legacy-'+index;
+  legacyTasks.push({id:oldId,title:'Legacy task '+index,description:'Legacy description '+index,resourceUrl,done});
+  expected.push({id:item.id,done,resourceUrl});index++;
+ }
+ assert.equal(index,40);
+ const custom={id:'user-added-twf-task',title:'My carried-forward task',description:'Keep my own note.',resourceUrl:'https://example.com/custom',done:true};
+ const original=M.seedPlans([seed])[0];
+ const oldTWF={...original,description:'Old description',duration:'10 phases',phases:[{id:'twf-development-master-plan-phase-0',title:'My previous custom phase',time:'Legacy',practice:'Keep user work',tasks:[...legacyTasks,custom]}]};
+ const migrated=M.migrate({version:6,plans:[...other,oldTWF]},seeds);
+ const twf=migrated.find(p=>p.id==='twf-development-master-plan');
+ assert.ok(twf);assert.equal(twf.phases.length,18);
+ const newTasks=twf.phases.flatMap(p=>p.tasks);
+ for(const item of expected){const migratedTask=newTasks.find(t=>t.id===item.id);assert.equal(migratedTask?.done,item.done,'preserves progress for '+item.id);assert.equal(migratedTask?.resourceUrl,item.resourceUrl,'preserves resource link for '+item.id);}
+ assert.ok(twf.phases[6].tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content in its related stage');
+ assert.equal(twf.title,oldTWF.title);assert.equal(twf.category,oldTWF.category);assert.equal(twf.link,oldTWF.link);
+ assert.equal(twf.description,seed.description);
+ assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
+ assert.deepEqual(M.migrate({version:7,plans:migrated},seeds),migrated,'v7 migration is idempotent');
+});
+test('v6 migration does not re-add a TWF plan the user previously deleted',()=>{
+ const other=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
+ const migrated=M.migrate({version:6,plans:other},seeds);
+ assert.equal(migrated.some(p=>p.id==='twf-development-master-plan'),false);
 });
 test('existing v5 users receive the TWF roadmap once and can later delete it',()=>{
  const old=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
@@ -139,7 +177,7 @@ test('existing v5 users receive the TWF roadmap once and can later delete it',()
  assert.equal(migrated.plans[0].phases[0].tasks[0].done,true);
  assert.ok(migrated.plans.some(p=>p.id==='twf-development-master-plan'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
- assert.equal(JSON.parse(s.value).version,6);
+ assert.equal(JSON.parse(s.value).version,7);
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutTWF=saved.plans.filter(p=>p.id!=='twf-development-master-plan');
  assert.equal(M.persist(s,withoutTWF,saved).state,'ready');
@@ -154,7 +192,7 @@ test('existing v4 users receive the Plans development roadmap once and can later
  assert.equal(migrated.plans[0].phases[0].tasks[0].done,true);
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
- assert.equal(JSON.parse(s.value).version,6);
+ assert.equal(JSON.parse(s.value).version,7);
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutDevelopment=saved.plans.filter(p=>p.id!=='plans-development-roadmap');
  assert.equal(M.persist(s,withoutDevelopment,saved).state,'ready');
