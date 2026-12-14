@@ -21,7 +21,7 @@ test('bundled seeds include five bilingual roadmaps including the TWF master pla
  assert.ok(development.phases.flatMap(p=>p.tasks).every(t=>M.safeURL(t.resourceUrl)));
  const twf=initial.find(p=>p.id==='twf-development-master-plan');
  assert.ok(twf);assert.equal(twf.phases.length,18);
- assert.equal(twf.phases.reduce((n,p)=>n+p.tasks.length,0),87);
+ assert.equal(twf.phases.reduce((n,p)=>n+p.tasks.length,0),107);
  const legacyIds=window.PLAN_SEEDS.find(p=>p.id==='twf-development-master-plan').phases.flatMap(p=>p.tasks.flatMap(t=>t.legacyIds||[]));
  assert.equal(legacyIds.length,40);assert.equal(new Set(legacyIds).size,40);
  assert.ok(twf.phases.flatMap(p=>p.tasks).every(t=>/^twf-/.test(t.id)));
@@ -172,7 +172,17 @@ test('v7 migration preserves every stable TWF task ID, completion state, custom 
   'twf-enforce-workspace-data-boundaries','twf-enforce-membership-data-integrity',
   'twf-design-task-storage-and-query-indexes','twf-migrate-project-task-relations',
   'twf-persist-collaboration-events-consistently','twf-implement-transactional-notification-outbox',
-  'twf-optimize-workspace-scoped-reporting-queries'
+  'twf-optimize-workspace-scoped-reporting-queries',
+  'twf-implement-task-subtasks-checklists','twf-implement-task-dependencies',
+  'twf-implement-recurring-task-rules','twf-implement-task-templates',
+  'twf-implement-safe-bulk-task-actions','twf-complete-task-scheduling-dates-times',
+  'twf-implement-project-templates','twf-implement-project-milestones-and-status-updates',
+  'twf-implement-calendar-and-timeline-views','twf-implement-saved-views',
+  'twf-implement-task-attachments-and-linked-documents','twf-implement-follow-up-activities',
+  'twf-implement-watchers-and-mentions','twf-implement-notification-preferences-and-reminders',
+  'twf-implement-workload-and-capacity-planning','twf-implement-authorized-global-search',
+  'twf-implement-internal-request-intake-and-triage','twf-implement-approval-workflows',
+  'twf-implement-bounded-workflow-automations','twf-implement-workspace-audit-trail'
  ]);
  const other=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
  other[0].title='User-edited unrelated plan';
