@@ -31,10 +31,12 @@ function upgradeTWFPlan(existing,seed){
   return task;
  })}));
  const legacyPhaseTargets=[6,0,4,6,7,9,11,12,15,17];
+ const sameStageStructure=existing.phases.length===fresh.phases.length;
+ const freshPhaseIndexes=new Map(fresh.phases.map((phase,index)=>[phase.id,index]));
  existing.phases.forEach((oldPhase,oldPhaseIndex)=>{
   for(const oldTask of oldPhase.tasks){
    if(legacyIds.has(oldTask.id)||newTaskIds.has(oldTask.id)||consumed.has(oldTask.id))continue;
-   let target=legacyPhaseTargets[oldPhaseIndex]??17;
+   let target=sameStageStructure?(freshPhaseIndexes.get(oldPhase.id)??oldPhaseIndex):(legacyPhaseTargets[oldPhaseIndex]??17);
    if(phases[target].tasks.length>=200)target=phases.findIndex(phase=>phase.tasks.length<200);
    if(target<0){
     target=phases.length;
