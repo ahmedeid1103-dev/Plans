@@ -184,7 +184,9 @@ test('v7 migration preserves every stable TWF task ID, completion state, custom 
   item.done=index%2===0;expected.push({id:item.id,done:item.done});index++;
  }
  const custom={id:'v7-user-added-task',title:'My v7 custom task',description:'Keep this task and its progress.',resourceUrl:'https://example.com/v7-custom',done:true};
+ const lateCustom={id:'v7-late-stage-custom-task',title:'My late-stage task',description:'Keep this task in its original stage.',resourceUrl:'https://example.com/v7-late-stage',done:true};
  oldTWF.phases[0].tasks.push(custom);
+ oldTWF.phases[15].tasks.push(lateCustom);
  const migrated=M.migrate({version:7,plans:[...other,oldTWF]},seeds);
  const twf=migrated.find(p=>p.id==='twf-development-master-plan');
  assert.ok(twf);assert.equal(twf.phases.length,18);
@@ -194,6 +196,7 @@ test('v7 migration preserves every stable TWF task ID, completion state, custom 
  assert.ok([...addedIds].every(id=>tasks.some(t=>t.id===id)),'adds every new database milestone task');
  assert.ok([...addedIds].every(id=>tasks.find(t=>t.id===id)?.done===false),'new milestone tasks start incomplete');
  assert.ok(tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content and progress');
+ assert.ok(twf.phases[15].tasks.some(t=>t.id===lateCustom.id&&t.done===true),'preserves user-added tasks in their original later stage');
  assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
  assert.deepEqual(M.migrate({version:8,plans:migrated},seeds),migrated,'v8 migration is idempotent');
 });
