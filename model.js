@@ -56,7 +56,7 @@ function upgradeTWFPlan(existing,seed){
 }
 const baseline=seedPlans(LEGACY);
 function migrate(payload,seeds){
- if(!payload||![1,2,3,4,5,6,7,8].includes(payload.version))throw Error('Unsupported storage version.');
+ if(!payload||![1,2,3,4,5,6,7,8,9].includes(payload.version))throw Error('Unsupported storage version.');
  let plans=validate(payload.plans);
  if(payload.version===1)plans=plans.filter(p=>!baseline.some(old=>old.id===p.id&&JSON.stringify(old)===JSON.stringify(p)));
  if(Array.isArray(seeds)){
@@ -72,7 +72,7 @@ function migrate(payload,seeds){
   const additions=seedPlans(seeds).filter(p=>migrationIds.includes(p.id)&&!plans.some(existing=>existing.id===p.id));
   if(additions.length)plans=validate([...plans,...additions]);
   // v7/v8 update the existing TWF plan only. A TWF plan deleted after v6 stays deleted.
-  if(payload.version<8){
+  if(payload.version<9){
    const twfSeed=seeds.find(plan=>plan.id==='twf-development-master-plan');
    const twfIndex=plans.findIndex(plan=>plan.id==='twf-development-master-plan');
    if(twfSeed&&twfIndex>=0){
@@ -95,7 +95,7 @@ function persist(storage,plans,snapshot){
  try{
  const current=storage.getItem(KEY);
  if(snapshot.raw===undefined?current!==null:current!==snapshot.raw)return {...snapshot,state:'conflict'};
- const next=JSON.stringify({version:8,plans:validate(plans)});
+ const next=JSON.stringify({version:9,plans:validate(plans)});
  if(current!==next)storage.setItem(KEY,next);
  return {raw:next,state:'ready'};
  }catch{return {...snapshot,state:'unavailable'};}
