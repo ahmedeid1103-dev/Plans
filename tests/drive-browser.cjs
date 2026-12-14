@@ -329,16 +329,17 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    other[0].phases[0].tasks[0].done=true;
    const oldPlan=window.PlansModel.seedPlans([seed])[0];
    oldPlan.phases.forEach(phase=>phase.tasks=phase.tasks.filter(task=>!addedIds.has(task.id)));
+   const oldTaskCount=oldPlan.phases.reduce((n,p)=>n+p.tasks.length,0);
    const expected=[];let index=0;
-   assert.equal(oldPlan.phases.reduce((n,p)=>n+p.tasks.length,0),87,'the saved v8 Drive copy starts with 87 tasks');
    for(const phase of oldPlan.phases)for(const task of phase.tasks){task.done=index%2===0;expected.push({id:task.id,done:task.done});index++;}
    const custom={id:'v8-cloud-custom-task',title:'Cloud custom v8 task',description:'Preserve custom cloud work',resourceUrl:'https://example.com/v8-cloud-custom',done:true};
    const lateCustom={id:'v8-cloud-late-stage-task',title:'Late-stage cloud task',description:'Keep its original stage',resourceUrl:'https://example.com/v8-late-stage',done:true};
    oldPlan.phases[0].tasks.push(custom);
    oldPlan.phases[15].tasks.push(lateCustom);
-   return {payload:{version:8,plans:[...other,oldPlan]},expected,customId:custom.id,lateCustomId:lateCustom.id,addedIds:[...addedIds]};
+   return {payload:{version:8,plans:[...other,oldPlan]},oldTaskCount,expected,customId:custom.id,lateCustomId:lateCustom.id,addedIds:[...addedIds]};
   });
   cloud=v8Fixture.payload;version++;
+  assert.equal(v8Fixture.oldTaskCount,87,'the saved v8 Drive copy starts with 87 tasks');
   const writesBeforeV8Migration=writes;
   const v8first=await device();
   await v8first.page.goto(url+'/#twf-development-master-plan');
