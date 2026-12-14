@@ -174,6 +174,10 @@ Useful patterns include forms linked to projects, start/due dates and times, tim
 
 **TWF lesson:** structured intake and approval should connect to execution without merging their lifecycles. Start with personal and workspace-level views before strategic portfolio features.
 
+### Approval-model trade-off
+
+Asana represents approvals as a task type with decisions such as Approved, Request changes and Rejected. That is a useful UX pattern for an approval that is itself a piece of work. TWF's first approval engine should instead keep the approval request and its decision steps as a separate domain record, because TWF must support multi-step decisions on internal requests and sensitive actions without adding approval states to the four canonical task statuses. A later UI may still show an approval card or linked task.
+
 ### ClickUp
 
 Useful patterns include task hierarchy, checklists, task templates, recurring tasks, dependencies, time estimates, timesheets, docs, custom fields and automation.
@@ -425,14 +429,27 @@ Do not use vanity feature counts as the primary success metric.
 - [Odoo 19 Automation Rules](https://www.odoo.com/documentation/19.0/applications/studio/automated_actions.html)
 - [Odoo pricing and plan comparison](https://www.odoo.com/pricing?currency=USD)
 
+## 4.5 Community signals (non-authoritative)
+
+Community discussions are useful for identifying friction, but they are self-selected anecdotes rather than controlled product research:
+
+- Several 2026 ClickUp discussions describe perceived feature overload, navigation complexity and performance delays. This is not proof that ClickUp is generally slow; it is a warning against exposing every module by default and against shipping features without performance budgets.
+- A practitioner discussion in the Odoo community emphasizes mapping the real business process and decision ownership before customization. This supports designing TWF request/approval lifecycles before writing a generic workflow engine.
+- A Linear discussion highlights that issue/project state can drift from conversations and merged work when people do not update the tracker. TWF should make events and state transitions attributable and reliable; it should not fabricate synchronization or assume an external system is authoritative.
+
+Product implication: progressive disclosure, explicit workflow ownership, accurate state and performance are product requirements—not polish to postpone until after feature expansion.
+
 ### Other work-management product sources
 
 - [Asana feature catalogue](https://help.asana.com/s/article/all-asana-features)
+- [Asana approvals](https://help.asana.com/s/article/approvals)
 - [Asana Business features](https://help.asana.com/s/article/learn-about-asana-business-features)
 - [ClickUp feature catalogue](https://clickup.com/features)
 - [ClickUp recurring tasks](https://help.clickup.com/hc/en-us/articles/6309885016471-Use-recurring-tasks)
 - [ClickUp task creation and supported task fields](https://help.clickup.com/hc/en-us/articles/6309647350807-Create-a-task)
 - [Linear conceptual model](https://linear.app/docs/conceptual-model)
+- [Linear triage inbox](https://linear.app/docs/triage)
+- [Linear custom views](https://linear.app/docs/custom-views)
 - [Linear triage](https://linear.app/docs/triage)
 - [Linear projects](https://linear.app/docs/projects)
 - [Linear initiatives](https://linear.app/docs/initiatives)
