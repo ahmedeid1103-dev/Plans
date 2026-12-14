@@ -111,7 +111,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/مراجعة المنتج وتحديد النطاق/);
   assert.match(await p.locator('.roadmap-task strong').first().innerText(),/مراجعة المستودع وحالة المنتج بالكامل/);
   await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
-  report('18-stage TWF product development master plan, 107 actionable tasks, schema v8 seed delivery and Arabic/English rendering');
+  report('18-stage TWF product development master plan, 107 actionable tasks, schema v9 seed delivery and Arabic/English rendering');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
