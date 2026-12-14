@@ -230,7 +230,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await legacy.page.locator('[data-plan="ai"]').click();
   await legacy.page.locator('#detail-title').waitFor();
   await saveTask(legacy,1);
-  assert.equal(cloud.version,8,'the next explicit save upgrades the Drive copy to schema v8');
+  assert.equal(cloud.version,9,'the next explicit save upgrades the Drive copy to schema v9');
   assert.ok(cloud.plans.some(plan=>plan.id==='ai-engineering-workflow'));
   assert.ok(cloud.plans.some(plan=>plan.id==='plans-development-roadmap'));
   assert.ok(cloud.plans.some(plan=>plan.id==='twf-development-master-plan'));
@@ -264,7 +264,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const ai=payload.plans.find(p=>p.id==='ai');
    return {version:payload.version,phaseCount:twf.phases.length,progressPreserved:expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done),customPreserved:tasks.some(t=>t.id===customId&&t.done===true),otherPlanPreserved:ai.phases[0].tasks[0].done===true};
   },v6Fixture);
-  assert.equal(firstMigration.version,8);
+  assert.equal(firstMigration.version,9);
   assert.equal(firstMigration.phaseCount,18);
   assert.equal(firstMigration.progressPreserved,true);
   assert.equal(firstMigration.customPreserved,true);
@@ -279,15 +279,15 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await v6first.page.locator('[data-plan="ai"]').click();
   await v6first.page.locator('#detail-title').waitFor();
   await saveTask(v6first,1);
-  assert.equal(cloud.version,8,'the next explicit Drive save writes schema v8');
+  assert.equal(cloud.version,9,'the next explicit Drive save writes schema v9');
   const cloudTWF=cloud.plans.find(p=>p.id==='twf-development-master-plan');
   const cloudTasks=cloudTWF.phases.flatMap(p=>p.tasks);
   assert.equal(cloudTWF.phases.length,18);
-  assert.ok(v6Fixture.expected.every(item=>cloudTasks.find(t=>t.id===item.id)?.done===item.done),'v8 cloud save preserves all legacy completion states');
-  assert.ok(cloudTasks.some(t=>t.id===v6Fixture.customId&&t.done===true),'v7 cloud save preserves user-created work');
+  assert.ok(v6Fixture.expected.every(item=>cloudTasks.find(t=>t.id===item.id)?.done===item.done),'v9 cloud save preserves all legacy completion states');
+  assert.ok(cloudTasks.some(t=>t.id===v6Fixture.customId&&t.done===true),'v9 cloud save preserves user-created work');
   const cloudAI=cloud.plans.find(p=>p.id==='ai');
-  assert.equal(cloudAI.phases[0].tasks[0].done,true,'v7 cloud save preserves unrelated existing completion');
-  assert.equal(cloudAI.phases[0].tasks[1].done,true,'v7 cloud save includes the explicit edit');
+  assert.equal(cloudAI.phases[0].tasks[0].done,true,'v9 cloud save preserves unrelated existing completion');
+  assert.equal(cloudAI.phases[0].tasks[1].done,true,'v9 cloud save includes the explicit edit');
   await v6second.page.waitForFunction(({expected,customId})=>{
    const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS);
    const twf=payload.plans.find(p=>p.id==='twf-development-master-plan');
@@ -339,7 +339,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    return {payload:{version:8,plans:[...other,oldPlan]},expected,customId:custom.id,lateCustomId:lateCustom.id,addedIds:[...addedIds]};
   });
   cloud=v8Fixture.payload;version++;
-  const writesBeforeV7Migration=writes;
+  const writesBeforeV8Migration=writes;
   const v8first=await device();
   await v8first.page.goto(url+'/#twf-development-master-plan');
   await v8first.ready();
@@ -366,7 +366,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(v8Local.lateCustomPreserved,true,'later-stage custom task remains in its original stage');
   assert.equal(v8Local.addedPresent,true);
   assert.equal(v8Local.unrelatedPreserved,true);
-  assert.equal(writes,writesBeforeV7Migration,'loading a v8 Drive copy migrates locally without uploading automatically');
+  assert.equal(writes,writesBeforeV8Migration,'loading a v8 Drive copy migrates locally without uploading automatically');
   const v8second=await device();
   await v8second.page.goto(url+'/#twf-development-master-plan');
   await v8second.ready();
@@ -378,12 +378,12 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await v8first.page.locator('#detail-title').waitFor();
   await saveTask(v8first,1);
   assert.equal(cloud.version,9,'the next explicit save upgrades a v8 Drive copy to schema v9');
-  const savedV7TWF=cloud.plans.find(p=>p.id==='twf-development-master-plan');
-  const savedV7Tasks=savedV7TWF.phases.flatMap(p=>p.tasks);
-  assert.ok(v8Fixture.expected.every(item=>savedV7Tasks.find(t=>t.id===item.id)?.done===item.done),'v9 Drive save preserves all prior v8 completion states');
-  assert.ok(savedV7Tasks.some(t=>t.id===v8Fixture.customId&&t.done===true),'v9 Drive save preserves user-added v8 work');
-  assert.ok(savedV7TWF.phases[15].tasks.some(t=>t.id===v8Fixture.lateCustomId&&t.done===true),'v9 Drive save preserves later-stage placement');
-  assert.ok(v8Fixture.addedIds.every(id=>savedV7Tasks.some(t=>t.id===id)),'v9 Drive save includes all new database milestones');
+  const savedV8TWF=cloud.plans.find(p=>p.id==='twf-development-master-plan');
+  const savedV8Tasks=savedV8TWF.phases.flatMap(p=>p.tasks);
+  assert.ok(v8Fixture.expected.every(item=>savedV8Tasks.find(t=>t.id===item.id)?.done===item.done),'v9 Drive save preserves all prior v8 completion states');
+  assert.ok(savedV8Tasks.some(t=>t.id===v8Fixture.customId&&t.done===true),'v9 Drive save preserves user-added v8 work');
+  assert.ok(savedV8TWF.phases[15].tasks.some(t=>t.id===v8Fixture.lateCustomId&&t.done===true),'v9 Drive save preserves later-stage placement');
+  assert.ok(v8Fixture.addedIds.every(id=>savedV8Tasks.some(t=>t.id===id)),'v9 Drive save includes all new database milestones');
   await v8second.page.waitForFunction(({expected,customId,addedIds})=>{
    const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS).plans;
    const twf=payload.find(p=>p.id==='twf-development-master-plan');
