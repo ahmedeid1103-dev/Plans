@@ -1,5 +1,5 @@
 // Approved 18-stage, gated product roadmap for TWF.
-// Schema v8 upgrades the existing plan in place and carries forward progress.
+// Schema v9 upgrades existing v8 plans in place and carries forward progress.
 (() => {
   const task = (key, title, description, arTitle, arDescription, legacyId = null) => {
     window.PLAN_SEED_AR[title] = arTitle;
