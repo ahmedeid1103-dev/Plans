@@ -352,11 +352,12 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await v7second.page.goto(url+'/#twf-development-master-plan');
   await v7second.ready();
   await v7second.page.locator('#detail-title').waitFor();
+  await v7second.page.waitForFunction(()=>window.__ablyListeners?.length>0);
   await v7first.page.click('#back');
   await v7first.page.locator('[data-plan="ai"]').waitFor();
   await v7first.page.locator('[data-plan="ai"]').click();
   await v7first.page.locator('#detail-title').waitFor();
-  await saveTask(v7first,0);
+  await saveTask(v7first,1);
   assert.equal(cloud.version,8,'the next explicit save upgrades a v7 Drive copy to schema v8');
   const savedV7TWF=cloud.plans.find(p=>p.id==='twf-development-master-plan');
   const savedV7Tasks=savedV7TWF.phases.flatMap(p=>p.tasks);
