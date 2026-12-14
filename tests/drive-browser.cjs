@@ -318,8 +318,10 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const expected=[];let index=0;
    for(const phase of oldPlan.phases)for(const task of phase.tasks){task.done=index%2===0;expected.push({id:task.id,done:task.done});index++;}
    const custom={id:'v7-cloud-custom-task',title:'Cloud custom v7 task',description:'Preserve custom cloud work',resourceUrl:'https://example.com/v7-cloud-custom',done:true};
+   const lateCustom={id:'v7-cloud-late-stage-task',title:'Late-stage cloud task',description:'Keep its original stage',resourceUrl:'https://example.com/v7-late-stage',done:true};
    oldPlan.phases[0].tasks.push(custom);
-   return {payload:{version:7,plans:[...other,oldPlan]},expected,customId:custom.id,addedIds:[...addedIds]};
+   oldPlan.phases[15].tasks.push(lateCustom);
+   return {payload:{version:7,plans:[...other,oldPlan]},expected,customId:custom.id,lateCustomId:lateCustom.id,addedIds:[...addedIds]};
   });
   cloud=v7Fixture.payload;version++;
   const writesBeforeV7Migration=writes;
@@ -327,7 +329,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   await v7first.page.goto(url+'/#twf-development-master-plan');
   await v7first.ready();
   await v7first.page.locator('#detail-title').waitFor();
-  const v7Local=await v7first.page.evaluate(({expected,customId,addedIds})=>{
+  const v7Local=await v7first.page.evaluate(({expected,customId,lateCustomId,addedIds})=>{
    const payload=JSON.parse(window.PlansAccount.store.getItem('plans-app-v1'));
    const twf=payload.plans.find(p=>p.id==='twf-development-master-plan');
    const tasks=twf.phases.flatMap(p=>p.tasks);
@@ -337,6 +339,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
     phaseCount:twf.phases.length,
     progressPreserved:expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done),
     customPreserved:tasks.some(t=>t.id===customId&&t.done===true),
+    lateCustomPreserved:twf.phases[15].tasks.some(t=>t.id===lateCustomId&&t.done===true),
     addedPresent:addedIds.every(id=>tasks.some(t=>t.id===id)),
     unrelatedPreserved:ai.phases[0].tasks[0].done===true
    };
@@ -345,6 +348,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   assert.equal(v7Local.phaseCount,18);
   assert.equal(v7Local.progressPreserved,true,'v7 cloud migration preserves progress for stable task IDs');
   assert.equal(v7Local.customPreserved,true);
+  assert.equal(v7Local.lateCustomPreserved,true,'later-stage custom task remains in its original stage');
   assert.equal(v7Local.addedPresent,true);
   assert.equal(v7Local.unrelatedPreserved,true);
   assert.equal(writes,writesBeforeV7Migration,'loading a v7 Drive copy migrates locally without uploading automatically');
@@ -363,6 +367,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
   const savedV7Tasks=savedV7TWF.phases.flatMap(p=>p.tasks);
   assert.ok(v7Fixture.expected.every(item=>savedV7Tasks.find(t=>t.id===item.id)?.done===item.done),'v8 Drive save preserves all prior v7 completion states');
   assert.ok(savedV7Tasks.some(t=>t.id===v7Fixture.customId&&t.done===true),'v8 Drive save preserves user-added v7 work');
+  assert.ok(savedV7TWF.phases[15].tasks.some(t=>t.id===v7Fixture.lateCustomId&&t.done===true),'v8 Drive save preserves later-stage placement');
   assert.ok(v7Fixture.addedIds.every(id=>savedV7Tasks.some(t=>t.id===id)),'v8 Drive save includes all new database milestones');
   await v7second.page.waitForFunction(({expected,customId,addedIds})=>{
    const payload=window.PlansModel.load(window.PlansAccount.store,window.PLAN_SEEDS).plans;
@@ -371,6 +376,7 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    const ai=payload.find(p=>p.id==='ai');
    return expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done)
     &&tasks.some(t=>t.id===customId&&t.done===true)
+    &&twf.phases[15].tasks.some(t=>t.id==='v7-cloud-late-stage-task'&&t.done===true)
     &&addedIds.every(id=>tasks.some(t=>t.id===id))
     &&ai.phases[0].tasks[0].done===true
     &&ai.phases[0].tasks[1].done===true;
