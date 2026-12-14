@@ -71,7 +71,7 @@ function migrate(payload,seeds){
       : [];
   const additions=seedPlans(seeds).filter(p=>migrationIds.includes(p.id)&&!plans.some(existing=>existing.id===p.id));
   if(additions.length)plans=validate([...plans,...additions]);
-  // v7/v8 update the existing TWF plan only. A TWF plan deleted after v6 stays deleted.
+  // Schema upgrades update the existing TWF plan in place. A TWF plan deleted after v6 stays deleted.
   if(payload.version<9){
    const twfSeed=seeds.find(plan=>plan.id==='twf-development-master-plan');
    const twfIndex=plans.findIndex(plan=>plan.id==='twf-development-master-plan');
