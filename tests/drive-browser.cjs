@@ -372,7 +372,8 @@ window.__emitAblyMessage=()=>{for(const listener of window.__ablyListeners||[])l
    return expected.every(item=>tasks.find(t=>t.id===item.id)?.done===item.done)
     &&tasks.some(t=>t.id===customId&&t.done===true)
     &&addedIds.every(id=>tasks.some(t=>t.id===id))
-    &&ai.phases[0].tasks[0].done===true;
+    &&ai.phases[0].tasks[0].done===true
+    &&ai.phases[0].tasks[1].done===true;
   },{expected:v7Fixture.expected,customId:v7Fixture.customId,addedIds:v7Fixture.addedIds},{timeout:5000});
   await v7first.page.close();
   await v7second.page.close();
