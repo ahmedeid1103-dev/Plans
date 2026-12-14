@@ -40,7 +40,7 @@ TWF is an Arabic-first, multi-workspace collaboration and task-management SaaS. 
 
 ## 2. Verified starting position
 
-Snapshot: **13 December 2026**. Re-fetch GitHub before executing any stage; this snapshot is a planning aid, not proof of current runtime state.
+Snapshot: **14 December 2026**. The latest verified TWF integration baseline for this refresh is develop at 419443fe636ff9b508f1532333fbc27af8adb999. Re-fetch GitHub before executing any stage; this snapshot is a planning aid, not proof of current runtime state.
 
 | Area | Evidence / current assessment | Planning consequence |
 |---|---|---|
@@ -158,7 +158,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 - Add task dependencies with cycle detection and derived blocker indicators; preserve the four canonical task statuses.
 - Add idempotent recurring schedules, reusable task templates and safe server-authorized bulk actions.
 - Define start-date, due-time and timezone semantics without changing existing all-day due-date behavior.
-**Exit gate:** task workflows work end-to-end and the list, details and personal views reflect the same authoritative records.
+**Exit gate:** task CRUD, priority, hierarchy, dependencies, recurrence, templates, scheduling and bulk operations work end-to-end under server authorization and reflect the same authoritative records in every task view.
 
 ### Stage 07 — Project Management
 
@@ -172,7 +172,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 
 - Add project templates that instantiate fresh workspace-scoped records rather than copying history or stale member identifiers.
 - Add milestones and immutable, dated project status updates with explicit authorship and honest progress semantics.
-**Exit gate:** projects group tasks without becoming a second tenant or an unapproved permission boundary.
+**Exit gate:** projects group tasks with templates, milestones and truthful status snapshots without becoming a second tenant or an unapproved permission boundary.
 
 ### Stage 08 — Task Views and Kanban
 
@@ -186,7 +186,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 
 - Add calendar and timeline/Gantt views over the same authoritative task records after date and dependency semantics are stable.
 - Add personal saved views first; workspace-shared views require an explicit permission policy.
-**Exit gate:** all views show the same persisted task state; drag-and-drop is not the only available interaction.
+**Exit gate:** list, Kanban, calendar, timeline and saved views show the same persisted task state; drag-and-drop is not the only available interaction.
 
 ### Stage 09 — Collaboration, Comments and Activity
 
@@ -201,7 +201,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 - Add secure task/project attachments and linked documents only after storage quota, private access and separate object-storage backup are verified.
 - Add lightweight follow-up activities (to-do, call, meeting, review) as records distinct from tasks.
 - Add task watchers and secure mentions while retaining one accountable assignee per task.
-**Exit gate:** comments and events are persisted, authorized, correctly attributed and privacy-safe.
+**Exit gate:** comments, mentions, watchers, attachments and follow-up activities are persisted, authorized, correctly attributed and privacy-safe; storage recovery is verified before uploads.
 
 ### Stage 10 — Notifications and Realtime Updates
 
@@ -214,7 +214,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 - Test reconnect, missed-event recovery, duplicates, account/workspace switching and fallback behavior.
 
 - Add per-user notification preferences and scheduled reminders, beginning with in-app delivery and retaining mandatory security notices.
-**Exit gate:** notification privacy, tenant scoping, read state and delivery recovery pass integration tests. Do not add chat or realtime cursors.
+**Exit gate:** notification privacy, tenant scoping, user preferences, scheduled reminders, read state and delivery recovery pass integration tests. Do not add chat or realtime cursors.
 
 ### Stage 11 — Dashboard, Reporting and Analytics
 
@@ -228,7 +228,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 
 - Add role-scoped workload visibility based on optional effort estimates and explicitly configured capacity; do not build HR shift or attendance planning.
 - Add workspace-wide search across implemented entities with strict authorization and bounded results.
-**Exit gate:** metrics reconcile with source data and all reports pass authorization and privacy tests.
+**Exit gate:** metrics, workload/capacity and global search reconcile with source data and pass authorization, performance and privacy tests.
 
 ### Stage 12 — Integrations and Automation
 
@@ -243,7 +243,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 - Add authenticated internal request forms and a triage inbox; accepted requests may create/link tasks while keeping request states separate.
 - Add a distinct approval request/step model with required/optional approvers, sequential/parallel decisions and attributed outcomes.
 - Add bounded trigger-condition-action automations with an allowlist, idempotency, run history, rate limits and a kill switch.
-**Exit gate:** contract, security, idempotency and provider-outage tests pass. No unapproved credentials or production configuration changes.
+**Exit gate:** request intake, approval decisions and bounded automations pass authorization, idempotency, audit, failure-recovery and manual-fallback tests. No unapproved credentials or production configuration changes.
 
 ### Stage 13 — Complete UX and Accessibility
 
@@ -282,7 +282,7 @@ Each stage has a product outcome, ordered work and an exit gate. Re-audit the re
 - Close critical and high-severity security findings.
 
 - Maintain an immutable workspace administrative audit trail separate from the user-facing activity feed, with redacted metadata and role-scoped access.
-**Exit gate:** tenant isolation, permission enforcement, migration safety and recovery pass independent negative tests.
+**Exit gate:** tenant isolation, permission enforcement, immutable audit integrity, storage privacy, migration safety and recovery pass independent negative tests.
 
 ### Stage 16 — Production Infrastructure and Release Readiness
 
