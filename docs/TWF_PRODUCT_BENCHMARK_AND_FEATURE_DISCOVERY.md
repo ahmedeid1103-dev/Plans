@@ -124,7 +124,7 @@ Odoo Helpdesk provides ticket pipelines, stages, ticket assignment, workload/exp
 
 **Adopt:** the intake and triage pattern for internal work requests: capture the request, clarify it, accept/decline/duplicate it, then create or link a task.
 
-**Defer:** customer-facing portals, external ticket channels and formal SLA calendars until TWF has a proven internal request use case and a separate external-customer product decision. Automatic assignment must not silently override the current Owner-only assignment rule.
+**Defer:** customer-facing portals, external ticket channels and formal SLA calendars until TWF has a proven internal request use case and a separate external-customer product decision. A future SLA extension would need working calendars, pause/exclusion rules, response/resolution targets, escalation and reporting; it is not part of the 20 current roadmap additions. Automatic assignment must not silently override the current Owner-only assignment rule.
 
 ### 3.4 Odoo Planning
 
