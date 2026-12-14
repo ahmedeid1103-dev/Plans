@@ -161,7 +161,7 @@ test('v6 migration upgrades the existing TWF plan in place and preserves progres
  assert.equal(twf.title,oldTWF.title);assert.equal(twf.category,oldTWF.category);assert.equal(twf.link,oldTWF.link);
  assert.equal(twf.description,seed.description);
  assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
- assert.deepEqual(M.migrate({version:9,plans:migrated},seeds),migrated,'v8 migration is idempotent');
+ assert.deepEqual(M.migrate({version:9,plans:migrated},seeds),migrated,'v9 migration is idempotent');
 });
 
 test('v7 migration preserves every stable TWF task ID, completion state, custom work and unrelated plans',()=>{
@@ -208,7 +208,7 @@ test('v7 migration preserves every stable TWF task ID, completion state, custom 
  assert.ok(tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content and progress');
  assert.ok(twf.phases[15].tasks.some(t=>t.id===lateCustom.id&&t.done===true),'preserves user-added tasks in their original later stage');
  assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
- assert.deepEqual(M.migrate({version:9,plans:migrated},seeds),migrated,'v8 migration is idempotent');
+ assert.deepEqual(M.migrate({version:9,plans:migrated},seeds),migrated,'v9 migration is idempotent');
 });
 
 test('v8 migration adds 20 TWF tasks and preserves all 87 existing tasks and progress',()=>{
@@ -253,6 +253,7 @@ test('v8 migration adds 20 TWF tasks and preserves all 87 existing tasks and pro
  const twf=migrated.find(p=>p.id==='twf-development-master-plan');
  assert.ok(twf);assert.equal(twf.phases.length,18);
  const tasks=twf.phases.flatMap(p=>p.tasks);
+ assert.equal(tasks.length,109,'107 roadmap tasks plus two user-created tasks are available after migration');
  for(const item of expected)assert.equal(tasks.find(t=>t.id===item.id)?.done,item.done,'preserves stable task progress for '+item.id);
  assert.ok(expected.every(item=>tasks.some(t=>t.id===item.id)),'preserves every pre-existing stable task ID');
  assert.ok([...addedIds].every(id=>tasks.some(t=>t.id===id)),'adds every new database milestone task');
@@ -260,7 +261,7 @@ test('v8 migration adds 20 TWF tasks and preserves all 87 existing tasks and pro
  assert.ok(tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content and progress');
  assert.ok(twf.phases[15].tasks.some(t=>t.id===lateCustom.id&&t.done===true),'preserves user-added tasks in their original later stage');
  assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
- assert.deepEqual(M.migrate({version:9,plans:migrated},seeds),migrated,'v8 migration is idempotent');
+ assert.deepEqual(M.migrate({version:9,plans:migrated},seeds),migrated,'v9 migration is idempotent');
 });
 
 test('v6 migration does not re-add a TWF plan the user previously deleted',()=>{
