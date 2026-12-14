@@ -22,7 +22,7 @@ jobs:
       - name: Install browser test tools
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Browser regression tests
         run: |
           node tests/browser.cjs

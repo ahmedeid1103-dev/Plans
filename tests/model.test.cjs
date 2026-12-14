@@ -21,7 +21,7 @@ test('bundled seeds include five bilingual roadmaps including the TWF master pla
  assert.ok(development.phases.flatMap(p=>p.tasks).every(t=>M.safeURL(t.resourceUrl)));
  const twf=initial.find(p=>p.id==='twf-development-master-plan');
  assert.ok(twf);assert.equal(twf.phases.length,18);
- assert.equal(twf.phases.reduce((n,p)=>n+p.tasks.length,0),75);
+ assert.equal(twf.phases.reduce((n,p)=>n+p.tasks.length,0),87);
  const legacyIds=window.PLAN_SEEDS.find(p=>p.id==='twf-development-master-plan').phases.flatMap(p=>p.tasks.flatMap(t=>t.legacyIds||[]));
  assert.equal(legacyIds.length,40);assert.equal(new Set(legacyIds).size,40);
  assert.ok(twf.phases.flatMap(p=>p.tasks).every(t=>/^twf-/.test(t.id)));
@@ -32,7 +32,7 @@ test('roundtrip preserves completion and documentation links',()=>{
  assert.equal(M.persist(s,snap.plans,snap).state,'ready');
  const reloaded=M.load(s,seeds),task=reloaded.plans.find(p=>p.id==='nextjs-twf').phases[0].tasks[0];
  assert.equal(task.done,true);assert.match(task.resourceUrl,/^https:\/\//);
- assert.equal(JSON.parse(s.value).version,7);
+ assert.equal(JSON.parse(s.value).version,8);
 });
 test('quota error is not success; retry works',()=>{const s=storage(),snap=M.load(s,seeds);s.fail=true;const failed=M.persist(s,snap.plans,snap);assert.equal(failed.state,'unavailable');s.fail=false;assert.equal(M.persist(s,snap.plans,failed).state,'ready');});
 test('stale writer is refused',()=>{const s=storage(),a=M.load(s,seeds),b=M.load(s,seeds);a.plans[0].phases[0].tasks[0].done=true;M.persist(s,a.plans,a);assert.equal(M.persist(s,b.plans,b).state,'conflict');assert.equal(M.load(s,seeds).plans[0].phases[0].tasks[0].done,true);});
@@ -130,7 +130,7 @@ test('existing v3 users receive the Codex and Plans development roadmaps once',(
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
  assert.ok(migrated.plans.some(p=>p.id==='twf-development-master-plan'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
- assert.equal(JSON.parse(s.value).version,7);
+ assert.equal(JSON.parse(s.value).version,8);
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutCodex=saved.plans.filter(p=>p.id!=='ai-engineering-workflow');
  assert.equal(M.persist(s,withoutCodex,saved).state,'ready');
@@ -161,8 +161,46 @@ test('v6 migration upgrades the existing TWF plan in place and preserves progres
  assert.equal(twf.title,oldTWF.title);assert.equal(twf.category,oldTWF.category);assert.equal(twf.link,oldTWF.link);
  assert.equal(twf.description,seed.description);
  assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
- assert.deepEqual(M.migrate({version:7,plans:migrated},seeds),migrated,'v7 migration is idempotent');
+ assert.deepEqual(M.migrate({version:8,plans:migrated},seeds),migrated,'v8 migration is idempotent');
 });
+
+test('v7 migration preserves every stable TWF task ID, completion state, custom work and unrelated plans',()=>{
+ const seed=window.PLAN_SEEDS.find(p=>p.id==='twf-development-master-plan');
+ const addedIds=new Set([
+  'twf-audit-database-foundation','twf-compare-database-providers','twf-define-database-domain-model',
+  'twf-verify-auth-persistence-boundary','twf-persist-platform-provisioning-atomically',
+  'twf-enforce-workspace-data-boundaries','twf-enforce-membership-data-integrity',
+  'twf-design-task-storage-and-query-indexes','twf-migrate-project-task-relations',
+  'twf-persist-collaboration-events-consistently','twf-implement-transactional-notification-outbox',
+  'twf-optimize-workspace-scoped-reporting-queries'
+ ]);
+ const other=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
+ other[0].title='User-edited unrelated plan';
+ other[0].phases[0].tasks[0].done=true;
+ const oldTWF=M.seedPlans([seed])[0];
+ oldTWF.phases.forEach(phase=>phase.tasks=phase.tasks.filter(item=>!addedIds.has(item.id)));
+ const expected=[];let index=0;
+ for(const phase of oldTWF.phases)for(const item of phase.tasks){
+  item.done=index%2===0;expected.push({id:item.id,done:item.done});index++;
+ }
+ const custom={id:'v7-user-added-task',title:'My v7 custom task',description:'Keep this task and its progress.',resourceUrl:'https://example.com/v7-custom',done:true};
+ const lateCustom={id:'v7-late-stage-custom-task',title:'My late-stage task',description:'Keep this task in its original stage.',resourceUrl:'https://example.com/v7-late-stage',done:true};
+ oldTWF.phases[0].tasks.push(custom);
+ oldTWF.phases[15].tasks.push(lateCustom);
+ const migrated=M.migrate({version:7,plans:[...other,oldTWF]},seeds);
+ const twf=migrated.find(p=>p.id==='twf-development-master-plan');
+ assert.ok(twf);assert.equal(twf.phases.length,18);
+ const tasks=twf.phases.flatMap(p=>p.tasks);
+ for(const item of expected)assert.equal(tasks.find(t=>t.id===item.id)?.done,item.done,'preserves stable task progress for '+item.id);
+ assert.ok(expected.every(item=>tasks.some(t=>t.id===item.id)),'preserves every pre-existing stable task ID');
+ assert.ok([...addedIds].every(id=>tasks.some(t=>t.id===id)),'adds every new database milestone task');
+ assert.ok([...addedIds].every(id=>tasks.find(t=>t.id===id)?.done===false),'new milestone tasks start incomplete');
+ assert.ok(tasks.some(t=>t.id===custom.id&&t.done===true&&t.title===custom.title&&t.description===custom.description),'preserves user-added task content and progress');
+ assert.ok(twf.phases[15].tasks.some(t=>t.id===lateCustom.id&&t.done===true),'preserves user-added tasks in their original later stage');
+ assert.deepEqual(migrated.filter(p=>p.id!=='twf-development-master-plan'),other,'all unrelated plans remain unchanged');
+ assert.deepEqual(M.migrate({version:8,plans:migrated},seeds),migrated,'v8 migration is idempotent');
+});
+
 test('v6 migration does not re-add a TWF plan the user previously deleted',()=>{
  const other=M.seedPlans(seeds.filter(p=>p.id!=='twf-development-master-plan'));
  const migrated=M.migrate({version:6,plans:other},seeds);
@@ -177,7 +215,7 @@ test('existing v5 users receive the TWF roadmap once and can later delete it',()
  assert.equal(migrated.plans[0].phases[0].tasks[0].done,true);
  assert.ok(migrated.plans.some(p=>p.id==='twf-development-master-plan'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
- assert.equal(JSON.parse(s.value).version,7);
+ assert.equal(JSON.parse(s.value).version,8);
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutTWF=saved.plans.filter(p=>p.id!=='twf-development-master-plan');
  assert.equal(M.persist(s,withoutTWF,saved).state,'ready');
@@ -192,7 +230,7 @@ test('existing v4 users receive the Plans development roadmap once and can later
  assert.equal(migrated.plans[0].phases[0].tasks[0].done,true);
  assert.ok(migrated.plans.some(p=>p.id==='plans-development-roadmap'));
  assert.equal(M.persist(s,migrated.plans,migrated).state,'ready');
- assert.equal(JSON.parse(s.value).version,7);
+ assert.equal(JSON.parse(s.value).version,8);
  const saved=M.load(s,seeds);assert.equal(saved.plans.length,5);
  const withoutDevelopment=saved.plans.filter(p=>p.id!=='plans-development-roadmap');
  assert.equal(M.persist(s,withoutDevelopment,saved).state,'ready');
