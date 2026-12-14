@@ -103,7 +103,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
   report('six-phase Plans development roadmap, 24 linked milestones, bilingual rendering and schema-safe seed delivery');
   await p.locator('[data-plan="twf-development-master-plan"]').click();await p.locator('#detail-title').waitFor();
-  assert.equal(await p.locator('#detail-content article').count(),18);assert.equal(await p.locator('[data-task]').count(),87);
+  assert.equal(await p.locator('#detail-content article').count(),18);assert.equal(await p.locator('[data-task]').count(),107);
   assert.match(await p.locator('#detail-title').innerText(),/TWF Product Development Master Plan/);
   assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/Product Audit and Scope Definition/);
   await p.click('#language [aria-pressed="false"]');
@@ -111,7 +111,7 @@ const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/drive-aut
   assert.match(await p.locator('.roadmap-phase h2').first().innerText(),/مراجعة المنتج وتحديد النطاق/);
   assert.match(await p.locator('.roadmap-task strong').first().innerText(),/مراجعة المستودع وحالة المنتج بالكامل/);
   await p.click('#language [aria-pressed="false"]');await p.click('#back');await p.locator('[data-plan="ai"]').waitFor();
-  report('18-stage TWF product development master plan, 87 actionable tasks, schema v8 seed delivery and Arabic/English rendering');
+  report('18-stage TWF product development master plan, 107 actionable tasks, schema v8 seed delivery and Arabic/English rendering');
   const headerBeforeLanguage=await headerGeometry();
   const brand=await p.locator('.brand').boundingBox(),language=await p.locator('#language').boundingBox();
   await p.click('#language [aria-pressed="false"]');assert.equal(await p.locator('html').getAttribute('dir'),'rtl');const arBrand=await p.locator('.brand').boundingBox(),arLang=await p.locator('#language').boundingBox();assert.equal(brand.x,arBrand.x);assert.ok(Math.abs(language.x+language.width-arLang.x-arLang.width)<1);
